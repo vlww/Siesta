@@ -14,6 +14,30 @@ ALLOW = [l.strip() for l in (ROOT / "scripts/copy_allow.txt").read_text().splitl
          if l.strip() and not l.startswith("#")]
 
 
+def swift_strings(line: str):
+    """String literals on one line, with \\(…) interpolations of any nesting replaced by X."""
+    i, n = 0, len(line)
+    while i < n:
+        if line[i] == '"':
+            i += 1; buf = []
+            while i < n and line[i] != '"':
+                if line[i] == "\\" and i + 1 < n and line[i + 1] == "(":
+                    depth, i = 1, i + 2
+                    while i < n and depth:
+                        if line[i] == "(": depth += 1
+                        elif line[i] == ")": depth -= 1
+                        elif line[i] == '"':           # nested literal inside the interpolation: skip it
+                            i += 1
+                            while i < n and line[i] != '"': i += 2 if line[i] == "\\" else 1
+                        i += 1
+                    buf.append("X")
+                    continue
+                if line[i] == "\\": buf.append(line[i:i + 2]); i += 2; continue
+                buf.append(line[i]); i += 1
+            yield "".join(buf)
+        i += 1
+
+
 def words(s: str) -> int:
     s = re.sub(r"\\\((?:[^()]|\([^()]*\))*\)", "X", s)   # Swift \(…)
     s = re.sub(r"\{[^{}]*\}", "X", s)                     # JSX {…}
@@ -25,7 +49,7 @@ def copy_like(s: str) -> bool:
     t = s.strip()
     if " " not in t or "%" in t or "://" in t or t.startswith(("siesta ", "yyyy", "-")):
         return False
-    return bool(re.match(r"^(\\\(|[A-Z“\"'])", t))
+    return bool(re.match(r"^(\\\(|X\b|[A-Z“\"'])", t))
 
 
 def allowed(s: str) -> bool:
@@ -37,9 +61,8 @@ for f in list((ROOT / "app/ios/Siesta").rglob("*.swift")) + list((ROOT / "app/io
     for n, line in enumerate(f.read_text().splitlines(), 1):
         if line.strip().startswith("//") or "NSLog(" in line or "accessibilityLabel" in line and False:
             continue
-        for m in re.finditer(r'"((?:[^"\\]|\\.|\\\((?:[^()]|\([^()]*\))*\))*)"', line):
-            s = m.group(1)
-            if copy_like(s) and words(s) > MAX and not allowed(s):
+        for s in swift_strings(line):
+            if (copy_like(s) or s.startswith("X ")) and " " in s and words(s) > MAX and not allowed(s):
                 bad.append(f"{f.relative_to(ROOT)}:{n}: ({words(s)}) {s}")
 
 for f in (ROOT / "dashboard-v2/src").rglob("*.tsx"):
