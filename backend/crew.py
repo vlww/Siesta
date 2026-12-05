@@ -44,22 +44,26 @@ def label(w: int, me: bool, teams: dict[int, str]) -> str:
 
 
 def export_user_ids() -> list[str]:
-    """User IDs of the export folders, sorted: index + 1 = wearer number in the file data."""
-    ids: set[str] = set()
+    """User IDs from the export folders. Week 1 IDs, sorted, are Wearer 1-15 (the numbering in the
+    file data); IDs first seen in later weeks are appended in sorted order so numbers never shift."""
+    ordered: list[str] = []
     root = DATA / "computed_metrics"
-    for z in sorted(root.glob("*/*.zip")):
-        try:
-            with zipfile.ZipFile(z) as zf:
-                for n in zf.namelist():
-                    parts = n.split("/")
-                    if len(parts) >= 2 and parts[1]:
-                        ids.add(parts[1])
-        except zipfile.BadZipFile:
-            continue
-    for d in (DATA / "computed").glob("*/*") if (DATA / "computed").exists() else []:
-        if d.is_dir():
-            ids.add(d.name)
-    return sorted(ids)
+    for week in sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []:
+        ids: set[str] = set()
+        for z in sorted(week.glob("*.zip")):
+            try:
+                with zipfile.ZipFile(z) as zf:
+                    for n in zf.namelist():
+                        parts = n.split("/")
+                        if len(parts) >= 2 and parts[1]:
+                            ids.add(parts[1])
+            except zipfile.BadZipFile:
+                continue
+        for d in week.iterdir():
+            if d.is_dir():
+                ids |= {x.name for x in d.iterdir() if x.is_dir()}
+        ordered += sorted(ids - set(ordered))
+    return ordered
 
 
 def drivers(h: dict, base: dict) -> list[dict]:
