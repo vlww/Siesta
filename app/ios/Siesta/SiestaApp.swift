@@ -60,14 +60,15 @@ struct RootView: View {
         .task {
             store.connect()
             await store.refresh()
-            if store.onboarded && store.shot == nil { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .timeSensitive]) }
+            let underTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            if store.onboarded && store.shot == nil && !underTest { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .timeSensitive]) }
         }
         .onAppear {
             collapse.onCollapse = { [weak store] in if store?.onShift == true { store?.startAreYouOK() } }
             collapse.start()
             if store.shot == "me" { store.tab = .me }
             if store.shot == "history" || store.shot == "pastshift" { store.tab = .history }
-            if ["shift", "stale", "offwrist"].contains(store.shot ?? "") { store.tab = .shift }
+            if ["shift", "stale", "offwrist", "summary"].contains(store.shot ?? "") { store.tab = .shift }
         }
     }
 }

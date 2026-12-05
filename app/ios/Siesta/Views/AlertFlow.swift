@@ -166,7 +166,7 @@ struct BreakView: View {
         let cleared = store.justCleared
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Caption(cleared ? "Band glowing green" : "\(store.isCoolDown ? "Cool-down" : "Reset") · \(hrs.count) min", color: cleared ? S.shade : S.muted)
+                Caption(cleared ? "Band glowing green" : "\(store.isCoolDown ? "Cool-down" : "Reset") · \(store.shift?.break_from == "worker" && hrs.count < 2 ? "you felt unwell" : "\(hrs.count) min")", color: cleared ? S.shade : S.muted)
                 Spacer()
             }
             if cleared {

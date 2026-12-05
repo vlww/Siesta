@@ -26,7 +26,7 @@ struct PulseRibbon: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Caption("Heart rate")
+                Caption("Pulse")
                 Spacer()
                 Text(hr.map { "\(Int($0.rounded()))" } ?? "").font(S.num(40)).foregroundStyle(!live ? S.muted : over ? S.ember : S.bone)
                     .contentTransition(.numericText()).animation(S.spring, value: hr)
@@ -274,8 +274,9 @@ struct RiskMap: View {
                         }
                         g.stroke(e, with: .color(c.opacity(0.9)), lineWidth: 1.2)
                     }
-                    for (t, name, c) in [(90.0, "Extreme caution", S.orange), (103.0, "Danger", S.ember)] {
-                        g.draw(Text(name).font(S.label).foregroundStyle(c), at: CGPoint(x: xs(edge(t, 92)) + 4, y: ys(96)), anchor: .leading)
+                    // staggered so neighbouring zone names never collide
+                    for (t, name, c, s) in [(90.0, "Extreme caution", S.orange, 96.0), (103.0, "Danger", S.ember, 84.0)] {
+                        g.draw(Text(name).font(S.label).foregroundStyle(c), at: CGPoint(x: xs(edge(t, s - 4)) + 4, y: ys(s)), anchor: .leading)
                     }
                     g.draw(Text("Caution").font(S.label).foregroundStyle(S.amber), at: CGPoint(x: 4, y: ys(96)), anchor: .leading)
                     g.draw(Text("Heat index →").font(S.label).foregroundStyle(S.muted), at: CGPoint(x: size.width, y: size.height - 2), anchor: .bottomTrailing)

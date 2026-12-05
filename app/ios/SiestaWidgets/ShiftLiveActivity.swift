@@ -19,12 +19,14 @@ struct ShiftLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text("bpm").font(W.text(13)).foregroundStyle(W.muted)
-                        Text(s.bpm.map(String.init) ?? "").font(W.num(30)).foregroundStyle(W.bone)
+                        if let b = s.bpm {
+                            Text("bpm").font(W.text(13)).foregroundStyle(W.muted)
+                            Text("\(b)").font(W.num(30)).foregroundStyle(W.bone)
+                        }
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    MiniStripes(values: s.stripes).frame(height: 12).clipShape(RoundedRectangle(cornerRadius: 2))
+                    if !s.stripes.isEmpty { MiniStripes(values: s.stripes).frame(height: 12).clipShape(RoundedRectangle(cornerRadius: 2)) }
                 }
             } compactLeading: {
                 Image(systemName: "flame.fill").foregroundStyle(s.phase == .breakNow ? W.ember : W.orange)
@@ -95,12 +97,16 @@ struct LockScreenView: View {
                     Image(systemName: "flame.fill").foregroundStyle(state.phase.color)
                     Text(state.phase.title).font(W.text(14)).foregroundStyle(W.muted)
                     Spacer()
-                    Text(state.bpm.map { "\($0)" } ?? "").font(W.num(22)).foregroundStyle(W.bone)
-                    Text("bpm").font(W.text(13)).foregroundStyle(W.muted)
+                    if let b = state.bpm {
+                        Text("\(b)").font(W.num(22)).foregroundStyle(W.bone)
+                        Text("bpm").font(W.text(13)).foregroundStyle(W.muted)
+                    }
                 }
                 Text(state.heroText).font(W.num(38)).foregroundStyle(state.phase.color)
                     .contentTransition(.numericText(countsDown: true))
-                MiniStripes(values: state.stripes).frame(height: 14).clipShape(RoundedRectangle(cornerRadius: 2))
+                if !state.stripes.isEmpty {
+                    MiniStripes(values: state.stripes).frame(height: 14).clipShape(RoundedRectangle(cornerRadius: 2))
+                }
             }
             .padding(16)
         }
