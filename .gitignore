@@ -13,3 +13,4 @@ app/**/.gradle/
 app/**/local.properties
 app/**/.idea/
 .DS_Store
+node_modules/

@@ -1,1 +1,29 @@
-<!doctype html><title>Siesta</title>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siesta</title>
+<link rel="icon" href="/brand/siesta_flame_crimson.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <img class="logo" id="logo" src="/brand/siesta_wordmark_white.svg" alt="siesta">
+  <nav role="tablist" aria-label="Screens">
+    <button role="tab" data-screen="live" id="tab-live">Live</button>
+    <button role="tab" data-screen="crew" id="tab-crew">Crew</button>
+    <button role="tab" data-screen="today" id="tab-today">Today</button>
+  </nav>
+  <div class="conn" id="conn"><span class="dot"></span>connecting…</div>
+</header>
+<main>
+  <section id="screen-live" data-screen="live"></section>
+  <section id="screen-crew" data-screen="crew" hidden></section>
+  <section id="screen-today" data-screen="today" hidden></section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "siesta-dashboard-checks",
+  "private": true,
+  "type": "module",
+  "scripts": { "check": "node tests/headless_check.mjs" },
+  "devDependencies": { "puppeteer-core": "^24.0.0" }
+}
