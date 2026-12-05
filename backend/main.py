@@ -13,12 +13,30 @@ from pydantic import BaseModel
 
 from backend import crew as crewmod
 from backend.config import DATA, DEFAULT_LAT, DEFAULT_LON, ROOT, SENSORBIO_BASE, env
-from backend.heat import nws_heat, preview_july
-from backend.live import hub
+from backend.heat import heat_source, nws_heat, preview_july
+from backend.live import hub, live_source
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 log = logging.getLogger("siesta")
-app = FastAPI(title="Siesta", version="0.1")
+app = FastAPI(title="Siesta", version="0.2")
+
+
+async def refresh_plan() -> None:
+    """The shift's planned work block comes from today's readiness + heat index (same as /api/me)."""
+    try:
+        heat = await heat_for(DEFAULT_LAT, DEFAULT_LON, None)
+        me = crewmod.me_view(await crewmod.get_crew(), heat["heat_index_f"], heat)
+        plan = me.get("plan") or {}
+        hub.plan = (plan.get("work_min"), plan.get("rest_min"))
+        hub.s.work_min, hub.s.rest_min = hub.plan
+    except Exception as e:  # noqa: BLE001
+        log.warning("work plan unavailable (%s)", type(e).__name__)
+
+
+@app.on_event("startup")
+async def _startup() -> None:
+    log.info("live source: %s, heat source: %s", live_source(), heat_source())
+    await refresh_plan()
 
 
 # ---------------------------------------------------------------- readiness
@@ -31,7 +49,7 @@ async def api_crew(source: str | None = Query(None, pattern="^(file|live)$")):
 
 
 async def heat_for(lat: float, lon: float, preview: str | None) -> dict:
-    if preview == "july":
+    if preview == "july" or (preview is None and heat_source() == "july"):
         return preview_july()
     try:
         return await nws_heat(lat, lon)
@@ -142,6 +160,12 @@ async def api_live():
     return hub.s.snapshot()
 
 
+@app.get("/api/config")
+async def api_config():
+    """Front-end config (no secrets)."""
+    return {"site": env("SITE_NAME", "Austin, TX"), "worker": "Wearer 5"}
+
+
 # ---------------------------------------------------------------- dashboard
 @app.get("/healthz")
 async def healthz():
@@ -150,12 +174,29 @@ async def healthz():
 
 app.mount("/brand", StaticFiles(directory=ROOT / "brand"), name="brand")
 if (ROOT / "dashboard").exists():
-    app.mount("/static", StaticFiles(directory=ROOT / "dashboard"), name="static")
+    app.mount("/static", StaticFiles(directory=ROOT / "dashboard"), name="static")   # v1 dashboard at /v1
+V2 = ROOT / "dashboard-v2" / "dist"
+if (V2 / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=V2 / "assets"), name="assets")
+
+
+@app.get("/v1")
+async def index_v1():
+    return FileResponse(ROOT / "dashboard" / "index.html")
+
+
+@app.get("/presenter")
+@app.get("/presenter/compare")
+async def presenter():
+    f = V2 / "presenter.html"
+    if not f.exists():
+        raise HTTPException(404, "dashboard-v2 not built")
+    return FileResponse(f)
 
 
 @app.get("/")
 async def index():
-    f = ROOT / "dashboard" / "index.html"
-    if not f.exists():
-        return JSONResponse({"siesta": "dashboard not built yet"})
-    return FileResponse(f)
+    for f in (V2 / "index.html", ROOT / "dashboard" / "index.html"):
+        if f.exists():
+            return FileResponse(f)
+    return JSONResponse({"siesta": "dashboard not built yet"})

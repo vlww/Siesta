@@ -25,12 +25,23 @@ from dataclasses import dataclass, field
 
 from fastapi import WebSocket
 
-from backend.config import DATA, DEFAULT_AGE
+from backend.config import DATA, DEFAULT_AGE, env
 from models.strain import CORE_LIMIT, check_alert, cleared_to_return, ectemp, hr_limit, psi
 
 log = logging.getLogger("siesta.live")
 RECOVERY = [155, 132, 110, 99]   # ride 3 break: HR by minute after stopping (real data)
 HR_REST = 68
+SAFETY_BUFFER_MIN = 5            # predicted next break = minutes to the limit minus this buffer
+SPEEDS = {1: 1, 2: 15, 3: 30, 4: 60}   # presenter keys 1-4: shift minutes per real minute
+
+
+def live_source() -> str:
+    """Server config only: LIVE_SOURCE=band|replay. With replay the backend plays the recorded shift as if live."""
+    return "replay" if env("LIVE_SOURCE", "band").lower() == "replay" else "band"
+
+
+def strain_zone(v: float) -> str:
+    return "very high" if v >= 9 else "high" if v >= 7 else "moderate" if v >= 5 else "low"
 
 
 def psi_band(v: float) -> str:
@@ -56,6 +67,50 @@ class Session:
     last_hrv: float | None = None
     last_rr: float | None = None
     break_hr: list[float] = field(default_factory=list)
+    # next break
+    work_min: int | None = None     # planned work block (from readiness + heat index), None = no plan
+    rest_min: int | None = None
+    block_start: float = 0.0        # shift minute the current work block began
+    next_break: float | None = None # smoothed: only moves down within a work block
+    strain_hist: list[float] = field(default_factory=list)   # heat strain per minute (for the stripes)
+    on_break: list[bool] = field(default_factory=list)       # per minute: was it a break minute
+    speed: float = 1.0              # shift minutes per real minute (1 when live)
+    last_ts: float | None = None    # wall time of the last minute added (stale check)
+    band: dict = field(default_factory=lambda: {"connected": None, "worn": None, "battery": None})
+    checkin: bool = False           # "Are you OK?" running on the phone
+
+    def raw_next_break(self) -> tuple[float | None, float | None, float | None]:
+        """(next break, planned, predicted) in minutes, from the current minute; None where unknown."""
+        i = len(self.hr) - 1
+        if i < 0:
+            return None, None, None
+        planned = None
+        if self.work_min is not None:
+            planned = self.work_min - (self.minutes[i] - self.block_start)
+        predicted = None
+        L = hr_limit(self.age)
+        if i >= 1 and self.hr[i] > L and self.hr[i - 1] > L:
+            predicted = 0.0
+        elif i >= 5 and self.core[i] >= CORE_LIMIT:
+            predicted = 0.0
+        elif i >= 5:
+            slope = (self.core[i] - self.core[i - 5]) / max(1e-9, self.minutes[i] - self.minutes[i - 5])
+            if slope > 0:
+                predicted = (CORE_LIMIT - self.core[i]) / slope - SAFETY_BUFFER_MIN
+        vals = [v for v in (planned, predicted) if v is not None]
+        nb = max(0.0, min(vals)) if vals else None
+        return nb, planned, predicted
+
+    def cleared_in(self) -> float | None:
+        """During a break: minutes until heart rate is under 110, from the recovery trend."""
+        if self.status != "break" or not self.break_hr:
+            return None
+        hr = self.break_hr[-1]
+        if hr < 110:
+            return 0.0
+        drop = (self.break_hr[-2] - hr) if len(self.break_hr) >= 2 else 20.0
+        drop = max(drop, 5.0)
+        return float(math.ceil((hr - 109) / drop))
 
     def snapshot(self) -> dict:
         i = len(self.hr) - 1
@@ -77,7 +132,20 @@ class Session:
             "eta_38_min": eta, "hr_limit": hr_limit(self.age), "age": self.age,
             "path": [[m, round(c, 3), h] for m, c, h in zip(self.minutes, self.core, self.hr)],
             "break_hr": self.break_hr, "log": self.log[-30:], "ts": time.time(),
+            # product-facing fields (v2 front ends read only these)
+            "worker": "Wearer 5", "shift_state": self.shift_state(), "heart_rate": hr,
+            "core_temp": round(core, 2) if core is not None else None,
+            "strain": round(v, 1) if v is not None else None, "strain_zone": strain_zone(v) if v is not None else None,
+            "next_break_min": round(self.next_break, 2) if self.next_break is not None else None,
+            "work_min": self.work_min, "rest_min": self.rest_min, "block_start": self.block_start,
+            "cleared_in_min": self.cleared_in(), "hr_cap": hr_limit(self.age),
+            "stripes": [{"s": round(x, 1), "rest": b} for x, b in zip(self.strain_hist, self.on_break)],
+            "rate": self.speed, "last_reading_age_s": round(time.time() - self.last_ts, 1) if self.last_ts else None,
+            "band": self.band, "checkin": self.checkin,
         }
+
+    def shift_state(self) -> str:
+        return {"idle": "off", "working": "working", "cleared": "cleared", "alert": "alert", "break": "break"}[self.status]
 
 
 class Hub:
@@ -113,9 +181,12 @@ class Hub:
         log.info("live: %s", msg)
 
     # ------------------------------------------------------------ model step
+    plan: tuple[int | None, int | None] = (None, None)   # (work, rest) minutes, set by main.py from /api/me
+
     def reset(self, source: str = "none", ride: str | None = None) -> None:
-        age = self.s.age
-        self.s = Session(source=source, ride=ride, age=age)
+        age, speed, band = self.s.age, self.s.speed, self.s.band
+        self.s = Session(source=source, ride=ride, age=age, speed=speed, band=band)
+        self.s.work_min, self.s.rest_min = self.plan
 
     async def add_minute(self, minute: float, hr: float) -> None:
         s = self.s
@@ -129,9 +200,18 @@ class Hub:
         s.core_sd = [float(sd) for _, sd in est]
         if len(s.core) >= 2 and s.core[-2] < CORE_LIMIT <= s.core[-1]:
             self.note("Core temp (est.) crossed 38.0 °C.")
+        s.strain_hist.append(psi(s.core[-1], hr, HR_REST))
+        s.on_break.append(s.status == "break")
+        s.last_ts = time.time()
+        raw, _, _ = s.raw_next_break()
+        if s.status in ("working", "cleared") and raw is not None:
+            s.next_break = raw if s.next_break is None else min(s.next_break, raw)
 
         if s.status in ("working", "cleared"):
             reason = check_alert(s.minutes, s.core, s.hr, s.age)
+            if not reason and s.next_break is not None and s.next_break <= 0 and s.work_min is not None \
+                    and (minute - s.block_start) >= s.work_min:
+                reason = "Planned break"
             if reason and (s.status == "working" or self._rearmed()):
                 s.status, s.reason = "alert", reason
                 s.alerts += 1
@@ -145,9 +225,26 @@ class Hub:
             if cleared_to_return(hr):   # under 110: cleared (also if they stopped without tapping "break")
                 s.status, s.reason = "cleared", None
                 self.note(f"Cleared to go back: heart rate {int(hr)} is under 110.")
+                self.new_block()
                 await self.to_phones({"cmd": "cleared", "hr": hr, "minute": minute})
                 await self.to_dashes({"type": "event", "event": "cleared", "hr": hr, "minute": minute})
         await self.broadcast_state()
+
+    def new_block(self) -> None:
+        s = self.s
+        s.block_start = s.minutes[-1] if s.minutes else 0.0
+        s.next_break = None
+        raw, _, _ = s.raw_next_break()
+        s.next_break = raw
+
+    async def end_break(self) -> None:
+        """Presenter C / phone 'Back to work': a new work block starts now."""
+        if self.s.status in ("break", "cleared", "alert"):
+            self.s.status, self.s.reason = "cleared", None
+            self.note("Cleared: back to work.")
+            self.new_block()
+            await self.to_dashes({"type": "event", "event": "back"})
+            await self.broadcast_state()
 
     def _rearmed(self) -> bool:
         """After a cleared break, allow a new alert only once 5 more working minutes have passed."""
@@ -189,34 +286,104 @@ class Hub:
 
     # ------------------------------------------------------------ server-side replay (dashboard fallback)
     async def replay(self, ride: str, speed: float = 2.0) -> None:
-        rides = json.loads((DATA / "rides_minute.json").read_text())
-        rows = rides[ride]
+        """Legacy v1 dashboard replay: `speed` = shift minutes per second."""
+        self.s.speed = speed * 60
+        await self.feed(ride)
+
+    async def _wait_minute(self) -> None:
+        """Sleep one shift minute at the current rate (rate can change mid-wait)."""
+        done = 0.0
+        while done < 1.0:
+            await asyncio.sleep(0.05)
+            done += 0.05 * self.s.speed / 60
+
+    async def feed(self, ride: str = "S2") -> None:
+        """Play a recorded shift as if live (LIVE_SOURCE=replay): minute vitals + real beat times."""
+        rows = json.loads((DATA / "rides_minute.json").read_text())[ride]
         self.reset("replay", ride)
+        self.s.band = {"connected": True, "worn": True, "battery": None}
+        self.feed_pos = 0.0
+        self.start_beats()
         await self.broadcast_state()
-        delay = max(0.05, 1.0 / max(0.1, speed))
+        offset = 0.0   # break minutes push the recorded minutes later
         for r in rows:
-            while self.s.status == "alert":          # hold the ride while the alert waits for a decision
+            while self.s.status == "alert":          # hold until the worker decides
                 await asyncio.sleep(0.1)
-            if self.s.status == "break":
-                await self.play_recovery(delay)
-                continue
-            await self.add_minute(r[0], r[2])
-            await asyncio.sleep(delay)
-        self.note("Replay finished.")
+            while self.s.status == "break":
+                offset += await self.play_recovery()
+            self.feed_pos = r[0]
+            await self.add_minute(r[0] + offset, r[2])
+            await self._wait_minute()
+        self.note("Shift feed finished.")
         await self.broadcast_state()
 
-    async def play_recovery(self, delay: float) -> None:
+    async def play_recovery(self, delay: float | None = None) -> int:
         start = self.s.minutes[-1] if self.s.minutes else 0
+        n = 0
         for k, h in enumerate(RECOVERY, start=1):
             await self.add_minute(start + k, h)
-            await asyncio.sleep(delay)
+            n += 1
+            if delay is None:
+                await self._wait_minute()
+            else:
+                await asyncio.sleep(delay)
             if self.s.status != "break":
                 break
+        if self.s.status == "break":      # recovery list ran out: keep the last value
+            self.s.status = "cleared"
+        return n
+
+    # ------------------------------------------------------------ heartbeat stream (pulse ribbon)
+    beats: list[float] | None = None
+    beat_task: asyncio.Task | None = None
+    feed_pos: float = 0.0
+
+    def start_beats(self) -> None:
+        if self.beats is None:
+            f = DATA / "shift_beats.json"
+            self.beats = json.loads(f.read_text())["beats_s"] if f.exists() else []
+        if self.beat_task and not self.beat_task.done():
+            self.beat_task.cancel()
+        self.beat_task = asyncio.create_task(self._beat_loop())
+
+    def next_ibi(self) -> float:
+        s = self.s
+        hr = s.hr[-1] if s.hr else 100.0
+        if s.status in ("break",) or not self.beats:
+            return 60.0 / max(40.0, hr)
+        frac = 0.0
+        if s.last_ts:
+            frac = min(0.999, (time.time() - s.last_ts) * s.speed / 60)
+        pos = (self.feed_pos + frac) * 60
+        import bisect
+        k = bisect.bisect_left(self.beats, pos)
+        if 0 < k < len(self.beats):
+            ibi = self.beats[k] - self.beats[k - 1]
+            if 0.25 < ibi < 2.0:
+                return ibi
+        return 60.0 / max(40.0, hr)
+
+    async def _beat_loop(self) -> None:
+        while True:
+            ibi = self.next_ibi()
+            await asyncio.sleep(ibi)
+            if self.s.status == "idle" and not self.s.hr:
+                continue
+            msg = {"type": "beat", "ibi": round(ibi, 3)}
+            await self.to_dashes(msg)
+            await self.to_phones(msg)
 
     def cancel_replay(self) -> None:
         if self.replay_task and not self.replay_task.done():
             self.replay_task.cancel()
         self.replay_task = None
+        if self.beat_task and not self.beat_task.done():
+            self.beat_task.cancel()
+        self.beat_task = None
+
+    def start_feed(self) -> None:
+        self.cancel_replay()
+        self.replay_task = asyncio.create_task(self.feed("S2"))
 
     # ------------------------------------------------------------ socket handlers
     async def handle(self, ws: WebSocket, role: str, source: str) -> None:
@@ -233,12 +400,39 @@ class Hub:
 
     async def dispatch(self, msg: dict, role: str, source: str) -> None:
         cmd = msg.get("cmd") or msg.get("type")
-        if cmd == "replay":
+        if cmd == "feed" or (cmd == "start" and role == "phone" and live_source() == "replay"):
+            # presenter R / phone "Start shift" with LIVE_SOURCE=replay: the server plays the shift
+            self.start_feed()
+        elif cmd == "speed":
+            x = SPEEDS.get(int(msg.get("key", 0)), msg.get("x"))
+            if isinstance(x, (int, float)) and 0 < x <= 600:
+                self.s.speed = float(x)
+                await self.broadcast_state()
+        elif cmd == "resume":
+            await self.end_break()
+        elif cmd == "checkin":
+            self.s.checkin = True
+            self.note("Check-in started on the phone.")
+            await self.to_phones({"cmd": "checkin"})
+            await self.to_dashes({"type": "event", "event": "checkin"})
+            await self.broadcast_state()
+        elif cmd == "ok":
+            self.s.checkin = False
+            self.note("Worker answered: OK.")
+            await self.to_dashes({"type": "event", "event": "ok"})
+            await self.broadcast_state()
+        elif cmd == "band":
+            self.s.band = {k: msg.get(k) for k in ("connected", "worn", "battery")}
+            await self.broadcast_state()
+        elif "bbi" in msg and "hr" not in msg:
+            await self.to_dashes({"type": "beat", "ibi": round(float(msg["bbi"]) / 1000, 3)})
+        elif cmd == "replay":
             self.cancel_replay()
             self.replay_task = asyncio.create_task(self.replay(msg.get("ride", "S2"), float(msg.get("speed", 2))))
         elif cmd in ("stop", "reset"):
             self.cancel_replay()
             self.reset()
+            self.s.band = {"connected": None, "worn": None, "battery": None}
             await self.broadcast_state()
         elif cmd == "start":
             self.cancel_replay()
@@ -255,9 +449,12 @@ class Hub:
             self.note("Alert ignored.")
             await self.broadcast_state()
         elif cmd == "collapse":
+            self.s.checkin = True
             self.note("Possible collapse detected on the phone (impact, then stillness).")
             await self.to_dashes({"type": "event", "event": "collapse"})
+            await self.broadcast_state()
         elif cmd == "emergency":
+            self.s.checkin = False
             await self.to_dashes({"type": "event", "event": "emergency", **{k: msg.get(k) for k in ("status",)}})
         elif "hr" in msg:
             if self.s.source == "none":
