@@ -67,8 +67,8 @@ struct TodayView: View {
     }
 
     private func headline(_ t: Today, _ s: Int) -> String {
-        if t.sick { return "Sick day: light duty only" }
-        if t.plan?.light_duty_only == true { return "Light duty in the shade" }
+        if t.sick { return "Sick day: take it easy" }
+        if t.plan?.light_duty_only == true { return "Easy pace, in the shade" }
         let n = t.blocks.filter { $0.kind == "reset" || $0.kind == "cooldown" }.count
         return n > 0 ? "About \(n) breaks today" : ""
     }
@@ -128,7 +128,7 @@ struct TodayView: View {
             }
             PlanTimeline(blocks: t.blocks, nowMinute: minuteNow)
             HStack(spacing: 14) {
-                key(PlanTimeline.zoneColor(t.plan?.zone ?? "Caution"), "Work")
+                key(PlanTimeline.zoneColor(t.plan?.zone ?? "Caution"), "Active")
                 key(S.shade, "\(t.blocks.filter { $0.kind == "reset" }.count) resets", h: 7)
                 if t.blocks.contains(where: { $0.kind == "cooldown" }) {
                     key(S.shade, "\(t.blocks.filter { $0.kind == "cooldown" }.count) cool-downs")

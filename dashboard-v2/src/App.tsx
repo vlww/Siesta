@@ -122,17 +122,17 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
   const off = rows.filter((r) => r.status === "Off");
   return (
     <aside className="rail" ref={ref}>
-      <h2 className="rail-h">On shift <span className="count">{working.length}</span></h2>
-      {working.length === 0 && <div className="rail-empty">No one on shift</div>}
+      <h2 className="rail-h">Active <span className="count">{working.length}</span></h2>
+      {working.length === 0 && <div className="rail-empty">No one active</div>}
       {working.map(({ w, status }) => (
         <div key={`${w.w}-${status}`} className={`row live ${status === "Alert" ? "row-alert" : ""} selected`}>
           <div className="row-top">
             <span className="row-name">{w.label}</span>
-            <span className="row-status" style={{ color: clearedNow(shift) ? C.shade : statusColor[status] }}>{clearedNow(shift) ? "Cleared" : status}</span>
+            <span className="row-status" style={{ color: clearedNow(shift) ? C.shade : statusColor[status] }}>{clearedNow(shift) ? "Cleared" : status === "Working" ? "Active" : status}</span>
           </div>
           <div className="row-mid">
             <span className="row-next">
-              {clearedNow(shift) ? "Back to work" : status === "Alert" ? (shift?.break_from === "lead" ? "Break sent" : "Break now") : status === "Break" ? (shift?.cleared_in_min ? `Cleared in ~${Math.ceil(shift.cleared_in_min)} min` : "Resting")
+              {clearedNow(shift) ? "Back to it" : status === "Alert" ? (shift?.break_from === "lead" ? "Break sent" : "Break now") : status === "Break" ? (shift?.break_from === "self" ? "Own break" : shift?.cleared_in_min ? `Cleared in ~${Math.ceil(shift.cleared_in_min)} min` : "Resting")
                 : nb != null ? `Next break ${Math.ceil(nb)} min` : ""}
             </span>
             <BandIcons shift={shift} />
@@ -160,7 +160,7 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
 function Escalation({ step, inline }: { step: string | null; inline?: boolean }) {
   const steps = [
     { k: "alert", t: "Break now sent" },
-    { k: "lead", t: "Crew lead notified" },
+    { k: "lead", t: "Lead notified" },
     { k: "calling", t: "Calling contact" },
   ];
   const at = step === "calling" ? 2 : step === "lead" ? 1 : 0;
@@ -193,9 +193,9 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
   if (!shift || st === "Off") {
     return (
       <main className="main" ref={ref}>
-        <div className="sel-head"><h1>Wearer 5</h1><span className="sel-status" style={{ color: C.muted }}>Off shift</span></div>
+        <div className="sel-head"><h1>Wearer 5</h1><span className="sel-status" style={{ color: C.muted }}>Not active</span></div>
         <div className="empty-main">
-          <div className="label big">Waiting for the shift</div>
+          <div className="label big">Waiting to start</div>
         </div>
       </main>
     );
@@ -212,7 +212,7 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
     <main className={`main ${dim ? "is-stale" : ""}`} ref={ref}>
       <div className="sel-head">
         <h1>{shift.worker}</h1>
-        <span className="sel-status" style={{ color: statusColor[st] }}>{cleared ? "Cleared" : st}</span>
+        <span className="sel-status" style={{ color: statusColor[st] }}>{cleared ? "Cleared" : st === "Working" ? "Active" : st}</span>
         {(st === "Working") && <button className="send-break" onClick={() => live.send({ cmd: "send_break", w: 5 })}>Send break</button>}
         {st === "Alert" && shift.break_from === "lead" && <span className="sent">Break sent</span>}
         <span className="spacer" />
@@ -238,7 +238,7 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
         </div>
       </div>
       <div className="stripes-full">
-        <div className="label">This shift</div>
+        <div className="label">This session</div>
         {w > 0 && <Stripes stripes={shift.stripes} width={w} height={64} minCols={Math.max(60, shift.stripes.length)}
           labels={{ start: startClock, now: "Now" }} />}
       </div>
@@ -263,7 +263,7 @@ function Hero({ shift, nb, cleared }: { shift: Shift; nb: number | null; cleared
     const done = cleared || ci === 0;
     return (
       <div className="hero">
-        <div className="label">{done ? "Break" : `${shift.break_kind === "cooldown" ? "Cool-down" : "Reset"}${ci != null ? " · cleared in" : ""}`}</div>
+        <div className="label">{done ? "Break" : `${shift.break_from === "self" ? "Own break" : shift.break_kind === "cooldown" ? "Cool-down" : "Reset"}${ci != null ? " · cleared in" : ""}`}</div>
         <div className="hero-line">
           {done ? <div className="hero-word shade">Cleared</div>
             : ci != null ? <><div className="hero-num shade">~{Math.ceil(ci)}</div><div className="hero-unit">min</div></>
@@ -327,7 +327,7 @@ const zoneColor = (z: string) => (z === "Extreme danger" ? C.crimson : z === "Da
 function PlanBar({ blocks, zone, width }: { blocks: { x: number; w: number; kind: string }[] | null; zone: string; width: number }) {
   if (blocks == null) {
     return <svg width={width} height={18}><rect width={width} height={18} fill={C.crimson} fillOpacity={0.35} />
-      <text x={8} y={14} className="axis-label" fill={C.bone}>Light duty</text></svg>;
+      <text x={8} y={14} className="axis-label" fill={C.bone}>Light activity</text></svg>;
   }
   const k = width / 480;
   return (
@@ -393,7 +393,7 @@ function Drawer({ log, onClose }: { log: LogItem[]; onClose: () => void }) {
   return (
     <div className="drawer">
       <div className="drawer-head"><h2 className="sec-h">Alerts</h2><button className="close" onClick={onClose}>Close</button></div>
-      {log.length === 0 && <div className="empty">No alerts this shift</div>}
+      {log.length === 0 && <div className="empty">No alerts yet</div>}
       {log.map((l, i) => (
         <div key={i} className={`log-row ${l.tone}`}><span className="log-t">{clock(new Date(l.at))}</span>{l.text}</div>
       ))}

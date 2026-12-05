@@ -29,7 +29,7 @@ export type Shift = {
   alerts_log?: { minute: number | null; reason: string; outcome: string | null; ts?: number; kind?: string }[];
   cone?: [number, number, number, number][];   // [minute, core, lo, hi]
   break_kind?: "reset" | "cooldown" | null;
-  break_from?: "lead" | "worker" | null;
+  break_from?: "lead" | "self" | null;
   break_min?: number | null;
   breathing?: number | null;
   spo2?: number | null;

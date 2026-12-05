@@ -12,9 +12,13 @@ struct ShiftView: View {
                 if let banner { banner.enter() }
                 if store.onShift {
                     NextBreakHero().enter()
+                    if store.state == "working" || store.state == "cleared" {
+                        QuietButton(title: "Take a break", color: S.shade) { store.takeOwnBreak() }
+                    }
+                    if let level = store.heatLevel { HeatCheck(level: level).enter(0.08).id("heat") }
                     vitals
                     live.opacity(dimmed ? 0.45 : 1).animation(S.spring, value: dimmed)
-                    PrimaryButton(title: "End shift", bg: S.surface, fg: S.bone) { store.endShift() }
+                    PrimaryButton(title: "End session", bg: S.surface, fg: S.bone) { store.endShift() }
                         .padding(.bottom, 24).id("actions")
                 } else {
                     idle.enter()
@@ -35,7 +39,7 @@ struct ShiftView: View {
 
     private var header: some View {
         HStack {
-            Text("Shift").font(S.num(34, relativeTo: .largeTitle)).foregroundStyle(S.bone)
+            Text("Live").font(S.num(34, relativeTo: .largeTitle)).foregroundStyle(S.bone)
             Spacer()
             bandChip
         }
@@ -124,11 +128,11 @@ struct ShiftView: View {
                 .frame(width: 220, height: 220)
                 .frame(maxWidth: .infinity)
             }
-            PrimaryButton(title: "Start shift") { store.startShift() }
+            PrimaryButton(title: "Start session") { store.startShift() }
             if let last = store.allShifts.first {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        SectionTitle("Last shift")
+                        SectionTitle("Last session")
                         Spacer()
                         Caption("\(Fmt.duration(last.minutes)) · peak \(String(format: "%.1f", last.peak_strain))")
                     }
@@ -159,7 +163,7 @@ struct NextBreakHero: View {
     @Environment(Store.self) private var store
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let nb = store.nextBreak(at: ctx.date)
+            let nb = store.breakEstimate(at: ctx.date)
             let shown = nb.map { min(99, Int($0.rounded(.up))) }
             let color: Color = (nb ?? 99) <= 2 ? S.ember : (nb ?? 99) <= 5 ? S.orange : S.bone
             ZStack {
@@ -178,8 +182,16 @@ struct NextBreakHero: View {
             }
             .frame(width: 250, height: 250)
             .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) {
+                if let nb {
+                    Text("Around \(ctx.date.addingTimeInterval(nb * 60 / max(1, store.shift?.rate ?? 1)).formatted(date: .omitted, time: .shortened))")
+                        .font(S.text(15, .semibold)).foregroundStyle(S.bone.opacity(0.85))
+                        .contentTransition(.numericText()).offset(y: 30)
+                }
+            }
+            .padding(.bottom, nb == nil ? 0 : 30)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(shown.map { "Next break in \($0) minutes" } ?? "No break due")
+            .accessibilityLabel(shown.map { "Next break in about \($0) minutes" } ?? "No break due")
         }
     }
 }
@@ -194,7 +206,7 @@ struct ShiftSummaryView: View {
         VStack(alignment: .leading, spacing: 22) {
             Capsule().fill(S.rule).frame(width: 40, height: 4).frame(maxWidth: .infinity).padding(.top, 8)
             VStack(alignment: .leading, spacing: -4) {
-                Text("Shift done").font(S.num(40, relativeTo: .largeTitle)).foregroundStyle(S.bone)
+                Text("Session done").font(S.num(40, relativeTo: .largeTitle)).foregroundStyle(S.bone)
                 Caption("\(summary.start.formatted(date: .omitted, time: .shortened)) – \(summary.end.formatted(date: .omitted, time: .shortened))")
             }
             Text(Fmt.duration(summary.minutes)).font(S.num(80)).foregroundStyle(S.bone)
@@ -241,5 +253,73 @@ struct StateBanner: View {
         .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
         .background(S.surface)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Heat check: one plain word for how hot you're running, and how close heart rate and core temp are to their limits.
+struct HeatCheck: View {
+    @Environment(Store.self) private var store
+    let level: Store.HeatLevel
+    var body: some View {
+        let m = store.model
+        let L = Double(store.hrLimit)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(level.word).font(S.num(34, relativeTo: .title)).foregroundStyle(level.color)
+                    .contentTransition(.opacity).animation(S.spring, value: level)
+                Text(level.advice).font(S.body).foregroundStyle(S.bone)
+            }
+            if let h = m.hrNow {
+                LimitBar(title: "Heart rate", value: "\(Int(h))", unit: "/ \(store.hrLimit) bpm",
+                         x: h, lo: 60, edges: [0.8 * L, 0.9 * L, L], hi: 1.12 * L, limit: L)
+            }
+            if let c = m.coreNow {
+                LimitBar(title: "Core temp, est.", value: store.temp(c), unit: "/ \(store.temp(Strain.coreLimit))",
+                         x: c, lo: 36.8, edges: [37.3, 37.5, 37.7], hi: 38.3, limit: Strain.coreLimit)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A thin bar in four heat colors (fine → too hot), your value as a dot, the limit as a tick.
+struct LimitBar: View {
+    let title: String
+    let value: String
+    let unit: String
+    let x: Double
+    let lo: Double
+    let edges: [Double]      // fine | warm | hot | too hot
+    let hi: Double
+    let limit: Double
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Caption(title)
+                Spacer()
+                Text(value).font(S.num(20)).foregroundStyle(S.bone).contentTransition(.numericText())
+                Caption(unit)
+            }
+            GeometryReader { g in
+                let w = g.size.width
+                let pos = { (v: Double) in CGFloat((min(hi, max(lo, v)) - lo) / (hi - lo)) * w }
+                let cuts = [lo] + edges + [hi]
+                let colors = [S.shade, S.amber, S.orange, S.ember]
+                ZStack(alignment: .leading) {
+                    ForEach(0..<4, id: \.self) { i in
+                        Rectangle().fill(colors[i].opacity(0.55))
+                            .frame(width: max(0, pos(cuts[i + 1]) - pos(cuts[i]) - 2), height: 6)
+                            .offset(x: pos(cuts[i]))
+                    }
+                    Rectangle().fill(S.bone).frame(width: 2, height: 16).offset(x: pos(limit) - 1)
+                    Circle().fill(S.bone).frame(width: 14, height: 14)
+                        .overlay(Circle().stroke(S.bg, lineWidth: 3))
+                        .offset(x: pos(x) - 7)
+                        .animation(S.spring, value: x)
+                }
+                .frame(height: 16)
+            }
+            .frame(height: 16)
+        }
     }
 }

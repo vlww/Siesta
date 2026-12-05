@@ -41,7 +41,7 @@ enum PairFailure: String, Equatable {
         case .connectTimeout, .connectionLost: "Keep the band close and retry."
         case .notConfirmed: "Press the button when it blinks."
         case .deviceUnavailable: "Close the Sensor Bio app, retry."
-        case .serialRequired, .serialMismatch: "Ask your crew lead."
+        case .serialRequired, .serialMismatch: "Ask your coach or lead."
         case .signIn: "Check the server in Me, retry."
         }
     }

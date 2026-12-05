@@ -51,11 +51,11 @@ struct MeView: View {
                     Rule()
                     field("Their phone", $store.contactPhone, keyboard: .phonePad)
                     Rule()
-                    field("Crew lead", $store.crewLead)
+                    field("Coach or lead", $store.crewLead)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Crew lead sees: readiness, strain, alerts.").font(S.strong).foregroundStyle(S.bone)
+                    Text("\(store.crewLead) sees readiness, strain, alerts.").font(S.strong).foregroundStyle(S.bone)
                     Text("Never: sleep details.").font(S.strong).foregroundStyle(S.shade)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)

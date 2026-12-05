@@ -82,3 +82,18 @@ def test_band_source_switch_reaches_phone():
         assert drain_until(ws, lambda x: x.get("cmd") == "source")["use"] == "band"
         dash.send_text(json.dumps({"cmd": "band_source", "use": "backup"}))
         assert drain_until(ws, lambda x: x.get("cmd") == "source")["use"] == "backup"
+
+
+def test_own_break_is_not_an_alert_and_ends_any_time():
+    hub.reset()
+    with TestClient(app) as c, c.websocket_connect("/ws/live?role=phone&source=band") as ws:
+        ws.receive_text()
+        _working(ws)
+        n_alerts = len(hub.s.alerts_log)
+        ws.send_text(json.dumps({"type": "break", "from": "self"}))
+        st = drain_until(ws, lambda x: x.get("type") == "state" and x["shift_state"] == "break")
+        assert st["break_from"] == "self" and st["break_kind"] == "reset"
+        assert len(st["alerts_log"]) == n_alerts            # your own break is not an alert
+        ws.send_text(json.dumps({"type": "resume"}))          # "Back to it" right away, not cleared yet
+        st = drain_until(ws, lambda x: x.get("type") == "state" and x["shift_state"] != "break")
+        assert st["shift_state"] in ("cleared", "working")

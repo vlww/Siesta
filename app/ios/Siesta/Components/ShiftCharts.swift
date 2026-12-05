@@ -204,9 +204,9 @@ struct TimeChart: View, Animatable {
 
     private var label: String {
         switch kind {
-        case .hr: "Heart rate over the shift"
-        case .core: "Core temp over the shift"
-        case .strain: "Strain over the shift"
+        case .hr: "Heart rate over the session"
+        case .core: "Core temp over the session"
+        case .strain: "Strain over the session"
         case .stripes: "Strain, one stripe a minute"
         }
     }

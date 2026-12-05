@@ -58,7 +58,7 @@ struct OnboardingView: View {
                 Rule()
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Caption("Days working in the heat")
+                        Caption("Days active in the heat")
                         Text(days == 0 ? "First day" : "\(days) day\(days == 1 ? "" : "s")").font(S.num(34)).foregroundStyle(days < 7 ? S.orange : S.shade)
                             .contentTransition(.numericText())
                         Stepper("Days", value: $days, in: 0...30).labelsHidden()
@@ -82,7 +82,7 @@ struct OnboardingView: View {
                 Rule()
                 entry("Their phone", $store.contactPhone, .phonePad)
                 Rule()
-                entry("Crew lead", $store.crewLead)
+                entry("Coach or lead", $store.crewLead)
                 Rule()
             }
         } action: { go(.alerts) }

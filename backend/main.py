@@ -281,7 +281,7 @@ def emergency_message(e: Emergency) -> str:
     if e.location:
         parts.append(f"Location: {e.location}.")
     if e.buddy:
-        parts.append(f"Their crew lead is {e.buddy}.")
+        parts.append(f"Their coach or lead is {e.buddy}.")
     return " ".join(parts)
 
 

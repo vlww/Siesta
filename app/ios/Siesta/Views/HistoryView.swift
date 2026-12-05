@@ -10,7 +10,7 @@ struct HistoryView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("History").font(S.num(34, relativeTo: .largeTitle)).foregroundStyle(S.bone).padding(.top, 8)
                     if store.allShifts.isEmpty {
-                        StateBanner(icon: "clock", title: "No shifts yet", text: "", tint: S.muted)
+                        StateBanner(icon: "clock", title: "No sessions yet", text: "", tint: S.muted)
                     }
                     ForEach(Array(store.allShifts.enumerated()), id: \.element.id) { i, s in
                         Button { open = s } label: { ShiftCard(shift: s) }.buttonStyle(PressStyle()).enter(Double(i) * 0.05)
@@ -107,7 +107,7 @@ struct ShiftReplay: View {
                     Slider(value: $at, in: 0...Double(max(1, full.minutes.count - 1)), step: 1)
                         .tint(S.bone)
                         .onChange(of: Int(at)) { UISelectionFeedbackGenerator().selectionChanged() }
-                        .accessibilityLabel("Scrub the shift")
+                        .accessibilityLabel("Scrub the session")
                 }
                 if let h = m.hrNow, let c = m.coreNow, let st = m.strainNow {
                     HStack(spacing: 26) {

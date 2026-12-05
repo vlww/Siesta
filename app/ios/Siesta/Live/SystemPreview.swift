@@ -18,7 +18,7 @@ struct SystemPreview: View {
     private var state: ShiftActivityAttributes.ContentState {
         let breakNow = kind == "lockbreak"
         return .init(phase: breakNow ? .breakNow : .working,
-                     nextBreakMin: store.nextBreak(at: .now).map { Int($0.rounded(.up)) },
+                     nextBreakMin: store.breakEstimate(at: .now).map { Int($0.rounded(.up)) },
                      bpm: store.model.hrNow.map { Int($0) }, clearedInMin: nil,
                      stripes: store.model.stripes.suffix(30).map { $0.rest ? -1 : $0.s }, updated: .now)
     }
