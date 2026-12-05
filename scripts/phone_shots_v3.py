@@ -57,18 +57,6 @@ async def main():
             st = await until(lambda s: s["shift_state"] == "alert")
             print(f"  send_break -> alert state in {time.time() - t0:.3f}s, from {st.get('break_from')}")
             await drain(2); shot("break_from_lead")
-            # worker taps "I feel unwell" (sent exactly as the phone sends it)
-            await send({"cmd": "break"})
-            await send({"cmd": "speed", "key": 3})
-            await until(lambda s: s["shift_state"] == "cleared")
-            await send({"cmd": "resume"})
-            back = last.get("minute") or 0          # tap "unwell" a couple of minutes after going back
-            await until(lambda s: s["shift_state"] != "break" and (s["minute"] or 0) >= back + 2)
-            await send({"cmd": "speed", "key": 1})
-            await drain(2)
-            await phone.send(json.dumps({"type": "unwell"}))
-            st = await until(lambda s: s["shift_state"] == "break")
-            await drain(3); shot("unwell_break"); print("  unwell ->", st.get("break_kind"), st.get("break_from"))
             if "--keep" not in ONLY:
                 await send({"cmd": "reset"})
 

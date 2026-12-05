@@ -1,5 +1,5 @@
 """Next break counts down to 0 at the minute-22 alert (no fixed plan); presenter feed plays the shift, break ends cleared;
-crew lead can send a break; "I feel unwell" starts a cool-down."""
+crew lead can send a break."""
 import time
 import json
 
@@ -72,24 +72,6 @@ def test_crew_lead_sends_break_within_a_second():
         assert alert["from"] == "lead" and alert["reason"] == "Crew lead" and alert["kind"] == "reset"
         st = drain_until(ws, lambda x: x.get("type") == "state" and x["shift_state"] == "alert")
         assert st["break_from"] == "lead"
-
-
-def test_unwell_starts_cooldown_and_alerts_console():
-    hub.reset()
-    with TestClient(app) as c, c.websocket_connect("/ws/live?role=phone&source=band") as ws, \
-            c.websocket_connect("/ws/live?role=dashboard") as dash:
-        ws.receive_text(); dash.receive_text()
-        _working(ws)
-        ws.send_text(json.dumps({"type": "unwell"}))
-        ev = drain_until(dash, lambda x: x.get("event") == "unwell")
-        st = drain_until(dash, lambda x: x.get("type") == "state" and x["shift_state"] == "break")
-        assert st["break_kind"] == "cooldown" and st["break_from"] == "worker"
-        assert st["alerts_log"][-1]["reason"] == "Feels unwell"
-        # cool-down: HR under 110 after 2 min is not enough
-        for k in range(1, 4):
-            ws.send_text(json.dumps({"t": (5 + k) * 60, "minute": 5 + k, "hr": 90, "agg": "min"}))
-            st = drain_until(ws, lambda x: x.get("type") == "state" and x["minute"] == 5 + k)
-        assert st["shift_state"] == "break" and st["cleared_in_min"] >= 7
 
 
 def test_band_source_switch_reaches_phone():

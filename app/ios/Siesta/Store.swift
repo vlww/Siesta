@@ -94,6 +94,8 @@ final class Store {
         crewLead = d.string(forKey: "crewLead") ?? "Sam"
         fahrenheit = d.object(forKey: "fahrenheit") as? Bool ?? true
         onboarded = d.bool(forKey: "onboarded")
+        // v3.2: start once from the welcome screen so pairing can be tested from the top
+        if !d.bool(forKey: "freshStartV32") { onboarded = false; d.set(true, forKey: "freshStartV32") }
         // v3.1: only breaks on the real band teach recovery; drop values learned from the backup stream before
         if !d.bool(forKey: "recoveryV31") { d.removeObject(forKey: "recoveryTau"); d.set(0, forKey: "recoveryBreaks"); d.set(true, forKey: "recoveryV31") }
         recoveryTau = d.object(forKey: "recoveryTau") as? Double
@@ -447,13 +449,6 @@ final class Store {
         }
     }
 
-    /// "I feel unwell": a cool-down starts now and the crew lead is alerted.
-    func feelUnwell() {
-        cancelTimers()
-        withAnimation(S.spring) { alarm = nil }
-        send(["type": "unwell"])
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
-    }
 
     // MARK: alert -> escalation
     func raiseBreakNow() {

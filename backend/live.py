@@ -84,7 +84,7 @@ class Session:
     started_at: float = field(default_factory=time.time)
     core_v: list[float] = field(default_factory=list)
     break_kind: str | None = None   # "reset" | "cooldown" while an alert or break is open
-    break_from: str | None = None   # None (Siesta) | "lead" (crew lead sent it) | "worker" (felt unwell)
+    break_from: str | None = None   # None (Siesta) | "lead" (crew lead sent it)
     extreme_heat: bool = False      # today's heat is Extreme danger: every break is a cool-down
     floor: B.Floor = field(default_factory=B.Floor)
     worked_since: float = 0.0       # working minutes since the last break
@@ -344,7 +344,7 @@ class Hub:
         if self.s.status in ("alert", "working", "cleared"):
             if self.s.status == "alert":
                 self.outcome("Break taken")
-            else:   # break without an alert (worker felt unwell): log it like one
+            else:   # break without an alert (taken without one): log it like one
                 self.s.alerts_log.append({"minute": self.s.minutes[-1] if self.s.minutes else 0, "ts": time.time(),
                                           "outcome": "Break taken", "reason": reason or "Break", "kind": kind or "reset"})
                 self.s.break_from = sender
@@ -517,11 +517,6 @@ class Hub:
                 kind = "cooldown" if (self.s.core and self.s.core[-1] >= B.COOLDOWN_AT) or self.s.extreme_heat else "reset"
                 await self.raise_alert(kind, "Crew lead", minute=m, hr=hr, sender="lead")
                 await self.broadcast_state()
-        elif cmd == "unwell":
-            # phone: worker tapped "I feel unwell": a cool-down starts now and the console is alerted
-            if self.s.status in ("working", "cleared", "alert"):
-                await self.start_break("cooldown", sender="worker", reason="Feels unwell")
-                await self.to_dashes({"type": "event", "event": "unwell", "minute": self.s.minutes[-1] if self.s.minutes else 0})
                 await self.broadcast_state()
         elif cmd == "band_source":
             use = msg.get("use")
