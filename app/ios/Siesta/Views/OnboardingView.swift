@@ -20,7 +20,7 @@ struct OnboardingView: View {
         }
         .onAppear {
             if store.shot == "pair" { step = .pair }
-            days = max(0, store.acclimatizationDay - 1)
+            days = max(1, store.acclimatizationDay)
         }
     }
 
@@ -59,17 +59,17 @@ struct OnboardingView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 6) {
                         Caption("Days active in the heat")
-                        Text(days == 0 ? "First day" : "\(days) day\(days == 1 ? "" : "s")").font(S.num(34)).foregroundStyle(days < 7 ? S.orange : S.shade)
+                        Text(days == 1 ? "First day" : "\(days) days").font(S.num(34)).foregroundStyle(days < 7 ? S.orange : S.shade)
                             .contentTransition(.numericText())
-                        Stepper("Days", value: $days, in: 0...30).labelsHidden()
+                        Stepper("Days", value: $days, in: 1...30).labelsHidden()
                     }
                     Spacer()
-                    AcclimArc(day: days + 1)
+                    AcclimArc(day: days)
                 }
             }
             .animation(S.spring, value: days)
         } action: {
-            store.firstHeatDay = Calendar.current.date(byAdding: .day, value: -days, to: .now) ?? .now
+            store.firstHeatDay = Calendar.current.date(byAdding: .day, value: -(days - 1), to: .now) ?? .now
             go(.people)
         }
     }
