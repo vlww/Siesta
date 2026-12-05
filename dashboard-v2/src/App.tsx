@@ -213,12 +213,12 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
       <div className="sel-head">
         <h1>{shift.worker}</h1>
         <span className="sel-status" style={{ color: statusColor[st] }}>{cleared ? "Cleared" : st}</span>
+        {(st === "Working") && <button className="send-break" onClick={() => live.send({ cmd: "send_break", w: 5 })}>Send break</button>}
+        {st === "Alert" && shift.break_from === "lead" && <span className="sent">Break sent</span>}
         <span className="spacer" />
         {stale != null && <span className="warn">Last reading {Math.round(stale / 60)} min ago</span>}
         {shift.band.worn === false && <span className="warn">Band off wrist</span>}
         {shift.checkin && <span className="warn ember">Checking in</span>}
-        {(st === "Working") && <button className="send-break" onClick={() => live.send({ cmd: "send_break", w: 5 })}>Send break</button>}
-        {st === "Alert" && shift.break_from === "lead" && <span className="sent">Break sent</span>}
       </div>
       <div className="hero-row">
         <Hero shift={shift} nb={nb} cleared={cleared} />
@@ -263,7 +263,7 @@ function Hero({ shift, nb, cleared }: { shift: Shift; nb: number | null; cleared
     const done = cleared || ci === 0;
     return (
       <div className="hero">
-        <div className="label">{done ? "Break" : `${shift.break_from === "worker" ? "Unwell · " : ""}${shift.break_kind === "cooldown" ? "Cool-down" : "Reset"} · cleared in`}</div>
+        <div className="label">{done ? "Break" : `${shift.break_from === "worker" ? "Unwell · " : ""}${shift.break_kind === "cooldown" ? "Cool-down" : "Reset"}${ci != null ? " · cleared in" : ""}`}</div>
         <div className="hero-line">
           {done ? <div className="hero-word shade">Cleared</div>
             : ci != null ? <><div className="hero-num shade">~{Math.ceil(ci)}</div><div className="hero-unit">min</div></>
@@ -384,7 +384,7 @@ function Readiness({ wearers }: { wearers: Wearer[] | null }) {
 function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
     <div className="toasts" aria-live="polite">
-      {toasts.map((t) => <div key={t.id} className={`toast ${t.tone}`}>{t.text}</div>)}
+      {toasts.slice(-1).map((t) => <div key={t.id} className={`toast ${t.tone}`}>{t.text}</div>)}
     </div>
   );
 }

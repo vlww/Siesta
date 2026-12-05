@@ -103,13 +103,15 @@ export function useTick(ms: number) {
  * Only ever moves down within a work block.
  */
 export function useNextBreak(shift: Shift | null, recvAt: number) {
-  const floor = useRef<{ block: number; v: number } | null>(null);
+  const floor = useRef<{ block: number; minute: number; v: number } | null>(null);
   if (!shift || shift.next_break_min == null) return null;
   const elapsedMin = ((performance.now() - recvAt) / 1000) * (shift.rate || 1) / 60;
   let v = Math.max(0, shift.next_break_min - Math.min(elapsedMin, 1));
   const f = floor.current;
-  if (f && f.block === shift.block_start) v = Math.min(v, f.v);
-  floor.current = { block: shift.block_start, v };
+  const minute = shift.minute ?? 0;
+  // same work block of the same shift (a new shift restarts the minute count)
+  if (f && f.block === shift.block_start && minute >= f.minute) v = Math.min(v, f.v);
+  floor.current = { block: shift.block_start, minute, v };
   return v;
 }
 
