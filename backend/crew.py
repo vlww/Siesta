@@ -116,6 +116,8 @@ def summarize(p: dict, teams: dict[int, str], device: dict | None = None) -> dic
         "normal": {k: _num((p.get("base") or {}).get(k)) for k in ("asleep", "rhr", "hrv", "rr")},
         "drivers": drivers(h, p.get("base") or {}) if h else [],
         "device": device or {"battery": None, "last_sync": None},
+        # heart-rate limit 180 - age for the chart's limit line (the age itself is not sent)
+        "hr_limit": (180 - int(p["age"])) if p.get("age") else None,
     }
 
 

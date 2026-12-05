@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "python3 ../scripts/gen_tokens.py && tsc --noEmit && vite build",
     "shots": "node scripts/shots.mjs"
   },
   "dependencies": {

@@ -50,7 +50,7 @@ export function StrainMap({ path, width, height, trailMin = 10 }: Props) {
         <polygon key={f.name} points={f.poly.map(([c, h]) => `${x(c)},${y(h)}`).join(" ")} fill={f.color} fillOpacity={f.alpha} />
       ))}
       {fields.map((f) => (
-        <text key={f.name + "t"} x={x(labelAt[f.name][0])} y={y(labelAt[f.name][1])} className="zone-label" textAnchor="middle">{f.name}</text>
+        <text key={f.name + "t"} x={x(labelAt[f.name][0])} y={y(labelAt[f.name][1])} className="ax zone" textAnchor="middle">{f.name}</text>
       ))}
       {trail.slice(1).map((p, i) => {
         const a = trail[i];
@@ -67,8 +67,8 @@ export function StrainMap({ path, width, height, trailMin = 10 }: Props) {
           <circle r={7} fill={C.bone} />
         </g>
       )}
-      <text x={pad.l} y={height - 8} className="axis-label">Core temp (est.) →</text>
-      <text x={width - pad.r} y={height - 8} className="axis-label" textAnchor="end">↑ Heart rate</text>
+      <text x={pad.l} y={height - 8} className="ax">Core temp (est.) →</text>
+      <text x={width - pad.r} y={height - 8} className="ax" textAnchor="end">↑ Heart rate</text>
     </svg>
   );
 }

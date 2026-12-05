@@ -1,24 +1,34 @@
 import { scaleLinear } from "d3-scale";
+import { C, STRAIN_RAMP, CORE_RAMP, READINESS_RAMP, HEAT_BANDS, HEAT_BASE, WORDS, WORD_LOW } from "./tokens";
 
-export const C = {
-  bg: "#110807", surface: "#1b0e0b", rule: "#33201b", bone: "#f3e9df", muted: "#a8968c",
-  brand: "#6d1530", amber: "#f2b45a", orange: "#ef7a2a", ember: "#e0401c", crimson: "#b0120c", shade: "#8db7b9",
+export { C };
+
+const ramp = (stops: [number, string][]) =>
+  scaleLinear<string>().domain(stops.map((s) => s[0])).range(stops.map((s) => s[1])).clamp(true);
+
+/** The phone's heat ramps (Theme.swift), shared through the generated tokens. */
+export const strainColor = ramp(STRAIN_RAMP);
+export const coreColor = ramp(CORE_RAMP);
+export const readinessColor = ramp(READINESS_RAMP);
+/** Readiness as text: never darker than ember so it reads on the dark ground (S.readinessText). */
+export const readinessText = (s: number) => (s < 55 ? C.ember : readinessColor(s));
+export const heatColor = (hi: number) => HEAT_BANDS.find(([v]) => hi >= v)?.[1] ?? HEAT_BASE;
+export const readinessWord = (s: number | null | undefined) =>
+  s == null ? "" : WORDS.find(([v]) => s >= v)?.[1] ?? WORD_LOW;
+
+/** NWS heat index bands. */
+export const heatZone = (hi: number) =>
+  hi >= 125 ? "Extreme danger" : hi >= 103 ? "Danger" : hi >= 90 ? "Extreme caution" : hi >= 80 ? "Caution" : "Lower risk";
+
+/** Card status, one accent each, the same meaning as on the phone and the band's light. */
+export type Status = "alert" | "break" | "near" | "ok" | "off";
+export const STATUS: Record<Status, { word: string; color: string; rank: number }> = {
+  alert: { word: "Alert", color: C.ember, rank: 0 },        // red light, Break now
+  break: { word: "Break", color: C.shade, rank: 1 },        // rest
+  near: { word: "Near limit", color: C.amber, rank: 2 },    // amber light, break in under 2 min
+  ok: { word: "OK", color: C.bone, rank: 3 },
+  off: { word: "Off shift", color: C.muted, rank: 4 },
 };
 
-/** Heat strain 0-10 on the heat ramp. */
-export const strainColor = scaleLinear<string>()
-  .domain([0, 3, 5, 7, 9]).range(["#4a2c1c", C.amber, C.orange, C.ember, C.crimson]).clamp(true);
-
-/** Core temp (est.) on the heat ramp. */
-export const coreColor = scaleLinear<string>()
-  .domain([37.0, 37.6, 38.0, 38.5, 39.2]).range([C.amber, C.amber, C.orange, C.ember, C.crimson]).clamp(true);
-
-/** Heat readiness: low = hot colors, good = shade. */
-export const readinessColor = scaleLinear<string>()
-  .domain([40, 55, 68, 80, 90]).range([C.crimson, C.ember, C.orange, "#c9a46a", C.shade]).clamp(true);
-
-export const zoneName = (z: string | null | undefined) =>
-  z ? z.charAt(0).toUpperCase() + z.slice(1) : "";
-
-export const readinessWord = (s: number | null | undefined) =>
-  s == null ? "" : s >= 75 ? "Good" : s >= 55 ? "Fair" : "Low";
+export const clock = (d: Date | number) =>
+  new Date(d).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
