@@ -25,6 +25,9 @@ export type Shift = {
   band: Band;
   checkin: boolean;
   log: LogEntry[];
+  escalation?: "lead" | "calling" | null;
+  alerts_log?: { minute: number | null; reason: string; outcome: string | null; ts?: number }[];
+  cone?: [number, number, number, number][];   // [minute, core, lo, hi]
   ts: number;
 };
 

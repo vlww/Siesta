@@ -67,6 +67,18 @@
 			);
 			target = 7456255030C3F88C004FCEA6 /* SiestaWidgetsExtension */;
 		};
+		A1E5C0DE0000000000000001 /* Exceptions for "SiestaWidgets" folder in "Siesta" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				"Baloo2-ExtraBold.ttf",
+				Info.plist,
+				"InstrumentSans-Medium.ttf",
+				"InstrumentSans-SemiBold.ttf",
+				SiestaWidgetsBundle.swift,
+			);
+			target = 7456252230C3F4CB004FCEA6 /* Siesta */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -88,6 +100,7 @@
 		7456255730C3F88C004FCEA6 /* SiestaWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				A1E5C0DE0000000000000001 /* Exceptions for "SiestaWidgets" folder in "Siesta" target */,
 				7456256830C3F88D004FCEA6 /* Exceptions for "SiestaWidgets" folder in "SiestaWidgetsExtension" target */,
 			);
 			path = SiestaWidgets;
@@ -180,6 +193,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				7456252530C3F4CB004FCEA6 /* Siesta */,
+				7456255730C3F88C004FCEA6 /* SiestaWidgets */,
 			);
 			name = Siesta;
 			packageProductDependencies = (

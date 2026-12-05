@@ -30,7 +30,9 @@ function Controls() {
       </div>
       {btn("B · start break", { cmd: "break" }, "wide")}
       {btn("C · end break", { cmd: "resume" }, "wide")}
-      {btn("E · emergency check-in", { cmd: "checkin" }, "wide")}
+      {btn("E · skip to call countdown", { cmd: "call" }, "wide")}
+      {btn("F · phone drop: are you OK?", { cmd: "checkin" }, "wide")}
+      {btn("P · pairing demo on phone", { cmd: "pair" }, "wide")}
       {btn("0 · reset", { cmd: "reset" }, "wide")}
       <a className="pres-link" href="/presenter/compare">Experiment slide →</a>
     </div>

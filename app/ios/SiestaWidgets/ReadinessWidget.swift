@@ -17,7 +17,7 @@ struct ReadinessProvider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<ReadinessEntry>) -> Void) {
         Task {
-            let e = await load() ?? .placeholder
+            let e = await load() ?? ReadinessEntry(date: .now, score: nil, hours: [])   // offline: no made-up numbers
             completion(Timeline(entries: [e], policy: .after(.now.addingTimeInterval(1800))))
         }
     }
@@ -40,8 +40,9 @@ struct ReadinessProvider: TimelineProvider {
 struct ReadinessWidgetView: View {
     @Environment(\.widgetFamily) var family
     let entry: ReadinessEntry
+    var forced: WidgetFamily? = nil      // lets the app render a given size
     var body: some View {
-        if family == .systemSmall { dial } else {
+        if (forced ?? family) == .systemSmall { dial } else {
             HStack(spacing: 14) { dial.frame(width: 120); curve }
         }
     }
@@ -52,14 +53,14 @@ struct ReadinessWidgetView: View {
             ZStack {
                 Circle().stroke(W.rule, lineWidth: 8)
                 Circle().trim(from: 0, to: CGFloat(s) / 100)
-                    .stroke(AngularGradient(colors: [W.ember, W.orange, W.amber, W.shade], center: .center,
-                                            startAngle: .degrees(0), endAngle: .degrees(360 * Double(s) / 100)),
-                            style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(AngularGradient(colors: [W.crimson, W.readiness(s)], center: .center,
+                                            startAngle: .degrees(0), endAngle: .degrees(max(1, 360 * Double(s) / 100))),
+                            style: StrokeStyle(lineWidth: 8, lineCap: .butt))
                     .rotationEffect(.degrees(-90))
                 Text(entry.score.map(String.init) ?? "–").font(W.num(40)).foregroundStyle(W.bone)
             }
             .padding(4)
-            Text(entry.score.map(W.word) ?? "Heat readiness").font(W.text(13, "SemiBold")).foregroundStyle(W.readiness(s))
+            Text(entry.score.map(W.word) ?? "Heat readiness").font(W.text(13, "SemiBold")).foregroundStyle(s < 55 ? W.ember : W.readiness(s))
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
     }
@@ -67,7 +68,7 @@ struct ReadinessWidgetView: View {
     private var curve: some View {
         let danger = entry.hours.first { $0.eff >= 103 }
         return VStack(alignment: .leading, spacing: 4) {
-            Text(danger.map { "Danger from \(hourText($0.hour))" } ?? "No danger today")
+            Text(entry.hours.isEmpty ? "Open Siesta to update" : danger.map { "Danger from \(hourText($0.hour))" } ?? "No danger today")
                 .font(W.text(13, "SemiBold")).foregroundStyle(danger == nil ? W.shade : W.ember)
             Canvas { g, size in
                 guard entry.hours.count > 1 else { return }
@@ -80,8 +81,8 @@ struct ReadinessWidgetView: View {
                     let p1 = CGPoint(x: x(i), y: y(h.hi)), p2 = CGPoint(x: x(i), y: y(h.eff))
                     if i == 0 { a.move(to: p1); b.move(to: p2) } else { a.addLine(to: p1); b.addLine(to: p2) }
                 }
-                g.stroke(a, with: .color(W.amber), lineWidth: 2.5)
-                g.stroke(b, with: .color(W.bone), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                g.stroke(a, with: .color(W.bone.opacity(0.75)), lineWidth: 2)
+                g.stroke(b, with: .color(W.orange), style: StrokeStyle(lineWidth: 2.5, dash: [4, 3]))
             }
             HStack {
                 Text(entry.hours.first.map { hourText($0.hour) } ?? "").font(W.text(13)).foregroundStyle(W.muted)
