@@ -61,7 +61,8 @@ def test_emergency_is_simulated_without_twilio():
 
 def test_sdk_token_needs_key(monkeypatch):
     monkeypatch.setenv("SENSORBIO_SDK_KEY", "")
-    assert client.post("/api/sdk-token").status_code == 503
+    monkeypatch.setenv("SENSORBIO_API_KEY", "")
+    assert client.post("/sdk/token").status_code == 503
 
 
 def test_dashboard_root():
@@ -91,3 +92,32 @@ def test_today_plan_has_resets_and_cooldowns():
         t = c.get("/api/today?hi=110").json()
     kinds = {b["kind"] for b in t["blocks"]}
     assert "work" in kinds and kinds & {"reset", "cooldown"}
+
+
+def test_sdk_token_endpoint_never_returns_key(monkeypatch):
+    import backend.main as m
+    calls = []
+
+    class R:
+        status_code = 200
+        def json(self):
+            return {"sdk_token": "sbst_x", "organization_id": "org", "sdk_key_id": "k", "expires_at": "t"}
+
+    class C:
+        def __init__(self, **kw):
+            calls.append(kw)
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *a):
+            return False
+        async def post(self, url, json, headers):
+            calls.append(headers["Authorization"].split()[0])
+            return R()
+
+    monkeypatch.setattr(m.httpx, "AsyncClient", C)
+    monkeypatch.setenv("SENSORBIO_SDK_KEY", "")
+    monkeypatch.setenv("SENSORBIO_API_KEY", "sbak_test")
+    with TestClient(app) as c:
+        b = c.post("/sdk/token").json()
+    assert b == {"sdk_token": "sbst_x", "organization_id": "org", "expires_at": "t"}
+    assert calls[0]["http2"] is True and "APIKey" in calls
