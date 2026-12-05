@@ -28,8 +28,8 @@ band ──BLE/SDK──> phone app ──WebSocket──> backend (FastAPI) <�
 |---|---|
 | `models/` | Validated science: readiness, ECTemp, PSI, alert rule (+ regression tests) |
 | `backend/` | FastAPI: `/api/crew`, `/api/me`, `/api/heat`, `/api/sdk-token`, `/api/emergency`, `WS /ws/live` |
-| `dashboard-v2/` | Crew console (React + TS): Crew now, Readiness, `/presenter` |
-| `app/ios/` | iPhone app (SwiftUI): Today, Shift, Break, alerts, Me; `BandSource` → `SensorBioBandSource` |
+| `dashboard-v2/` | Crew console (React + TS): Today's plan, Live, `/presenter` |
+| `app/ios/` | iPhone app (SwiftUI): Today, Shift, Break/escalation, History, Me, Live Activity + widget; on-device models; `BandSource` → `SensorBioBandSource` |
 | `dashboard/`, `app/android/` | v1 dashboard (`/v1`) and Android app |
 | `brand/` | Logo, app icon, Baloo 2 font |
 
