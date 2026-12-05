@@ -297,7 +297,7 @@ struct RiskMap: View {
                     let b = HeatPlan.band(HeatPlan.effective(h, readiness: Int(s)))
                     UISelectionFeedbackGenerator().selectionChanged()
                     withAnimation(S.spring) {
-                        picked = b.work.map { "\(b.name): work \($0), rest \(b.rest!)" } ?? "\(b.name): light duty only"
+                        picked = b.work.map { "\(b.name): \($0) on, \(b.rest!) rest" } ?? "\(b.name): light activity only"
                     }
                 }
             }

@@ -137,7 +137,9 @@ final class Store {
     var state: String { shift?.shift_state ?? "off" }
     var onShift: Bool { state != "off" }
     var isBreak: Bool { state == "break" }
-    var justCleared: Bool { state == "cleared" && (model.rest.last ?? false) }
+    var justCleared: Bool { state == "cleared" && (model.rest.last ?? false) && !wentBack }
+    /// Set by "Back to it": the server stays "cleared" until the next minute, but you've already gone back.
+    var wentBack = false
     var isStale: Bool {
         if shot == "stale" { return true }
         guard let s = shift, let a = s.last_reading_age_s, s.shift_state != "alert", s.shift_state != "off" else { return false }
@@ -178,6 +180,42 @@ final class Store {
         if let f = floor, f.block == model.blockStart { v = min(v, f.v) }
         floor = (model.blockStart, v)
         return v
+    }
+
+    /// Expected reset spacing by heat zone (prototype rule, same as models/breaks.py RESET_EVERY).
+    static let resetEvery = ["Caution": 50.0, "Extreme caution": 40.0, "Danger": 25.0, "Extreme danger": 20.0]
+
+    /// Next break, estimated: the live prediction when there is one, else today's plan spacing for the heat right now.
+    func breakEstimate(at now: Date) -> Double? {
+        if let nb = nextBreak(at: now) { return nb }
+        guard let m = model.minutes.last, let t = today else { return nil }
+        let mod = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
+        let zone = t.blocks.first { $0.start <= mod && mod < $0.end }?.zone ?? t.plan?.zone ?? "Caution"
+        guard let every = Self.resetEvery[zone] else { return nil }
+        return max(0, every - (m - model.blockStart))
+    }
+
+    /// How hot you're running right now, in plain words: the worse of heart rate (vs. 180 − age) and core temp (est.).
+    enum HeatLevel: Int, Comparable {
+        case fine, warm, hot, stop
+        static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+        var word: String { ["Feeling fine", "Getting warm", "Running hot", "Too hot"][rawValue] }
+        var advice: String { ["Keep going.", "Ease off a little.", "Slow down. Break soon.", "Stop and cool down."][rawValue] }
+        var color: Color { [S.shade, S.amber, S.orange, S.ember][rawValue] }
+        /// Prototype thresholds: HR 80/90/100 % of the limit; core 37.3 / 37.5 / 37.7 °C (the cool-down line).
+        static func of(hr: Double?, limit: Int, core: Double?) -> HeatLevel {
+            var l = HeatLevel.fine
+            if let h = hr {
+                let f = h / Double(limit)
+                l = max(l, f > 1 ? .stop : f >= 0.9 ? .hot : f >= 0.8 ? .warm : .fine)
+            }
+            if let c = core { l = max(l, c >= 37.7 ? .stop : c >= 37.5 ? .hot : c >= 37.3 ? .warm : .fine) }
+            return l
+        }
+    }
+    var heatLevel: HeatLevel? {
+        guard model.hrNow != nil || model.coreNow != nil else { return nil }
+        return .of(hr: model.hrNow, limit: hrLimit, core: model.coreNow)
     }
 
     /// Recovery fit for the current break, using the learned time constant as the prior.
@@ -337,6 +375,7 @@ final class Store {
             secTimer?.invalidate(); secTimer = nil
             Task { await refresh() }
         }
+        if st.shift_state == "break" || st.shift_state == "alert" { wentBack = false }
         if st.shift_state == "alert" { raiseBreakNow() }
         if st.shift_state != "alert", case .breakNow = alarm { cancelTimers(); withAnimation(S.spring) { alarm = nil } }
         if let mnow = st.minute, mnow != lastMinute {
@@ -369,7 +408,7 @@ final class Store {
         case "break": phase = .onBreak
         default: phase = justCleared ? .cleared : .working
         }
-        let nb = nextBreak(at: .now)
+        let nb = breakEstimate(at: .now)
         activity.update(.init(phase: phase, nextBreakMin: nb.map { Int($0.rounded(.up)) }, bpm: model.hrNow.map { Int($0) },
                               clearedInMin: clearedIn.map { Int($0.rounded(.up)) },
                               stripes: model.stripes.suffix(30).map { $0.rest ? -1 : $0.s }, updated: .now))
@@ -484,7 +523,14 @@ final class Store {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
-    func backToWork() { send(["type": "resume"]) }
+    func backToWork() { withAnimation(S.spring) { wentBack = true }; send(["type": "resume"]) }
+
+    /// A break you start yourself, any time; "Back to it" ends it whenever you like.
+    func takeOwnBreak() {
+        send(["type": "break", "from": "self"])
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+    var ownBreak: Bool { shift?.break_from == "self" }
 
     private func onCleared() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)

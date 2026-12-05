@@ -61,7 +61,7 @@ struct BreakNowView: View {
             if store.leadNotified {
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(S.bone)
-                    Text("Crew lead \(store.crewLead) notified").font(S.strong).foregroundStyle(S.bone)
+                    Text("\(store.crewLead) notified").font(S.strong).foregroundStyle(S.bone)
                 }
                 .padding(.bottom, 14)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -77,7 +77,7 @@ struct BreakNowView: View {
     }
 
     private var reason: String {
-        if store.alertFrom == "lead" { return "Break from crew lead" }
+        if store.alertFrom == "lead" { return "Break from \(store.crewLead)" }
         let r = store.shift?.alerts_log?.last?.reason ?? "Core temp rising"
         switch r {
         case "Heart rate high": return "Heart rate over \(store.hrLimit)"
@@ -166,7 +166,7 @@ struct BreakView: View {
         let cleared = store.justCleared
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Caption(cleared ? "Band glowing green" : "\(store.isCoolDown ? "Cool-down" : "Reset") · \(hrs.count) min", color: cleared ? S.shade : S.muted)
+                Caption(cleared ? "Band glowing green" : "\(store.ownBreak ? "Your break" : store.isCoolDown ? "Cool-down" : "Reset") · \(hrs.count) min", color: cleared ? S.shade : S.muted)
                 Spacer()
             }
             if cleared {
@@ -216,7 +216,10 @@ struct BreakView: View {
             .background(S.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             Spacer(minLength: 0)
             if cleared {
-                PrimaryButton(title: "Back to work", bg: S.shade, fg: S.bg) { store.backToWork() }
+                PrimaryButton(title: "Back to it", bg: S.shade, fg: S.bg) { store.backToWork() }
+            } else {
+                // always a way back: your own break ends whenever you like; a required one can be cut short
+                QuietButton(title: store.ownBreak ? "Back to it" : "End break early", color: store.ownBreak ? S.bone : S.muted) { store.backToWork() }
             }
         }
         .padding(24)

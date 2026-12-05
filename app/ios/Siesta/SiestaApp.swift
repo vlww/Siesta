@@ -75,7 +75,7 @@ struct RootView: View {
 
 struct TabBar: View {
     @Environment(Store.self) private var store
-    private let items: [(Tab, String, String)] = [(.today, "Today", "sun.max.fill"), (.shift, "Shift", "waveform.path.ecg"),
+    private let items: [(Tab, String, String)] = [(.today, "Today", "sun.max.fill"), (.shift, "Live", "waveform.path.ecg"),
                                                    (.history, "History", "clock.arrow.circlepath"), (.me, "Me", "person.fill")]
     var body: some View {
         VStack(spacing: 0) {

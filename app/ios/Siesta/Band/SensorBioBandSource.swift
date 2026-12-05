@@ -124,7 +124,7 @@ final class SensorBioBandSource: BandSource {
         recording?.cancel()
         status.recording = true; emit()
         recording = Task { @MainActor [weak self] in
-            do { try await sensorBio.recordActivity(activityName: "Shift", minDuration: 60) }
+            do { try await sensorBio.recordActivity(activityName: "Siesta session", minDuration: 60) }
             catch { NSLog("siesta band: recordActivity ended: \(error)") }
             self?.status.recording = false; self?.emit()
         }

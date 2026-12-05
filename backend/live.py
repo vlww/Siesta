@@ -84,7 +84,7 @@ class Session:
     started_at: float = field(default_factory=time.time)
     core_v: list[float] = field(default_factory=list)
     break_kind: str | None = None   # "reset" | "cooldown" while an alert or break is open
-    break_from: str | None = None   # None (Siesta) | "lead" (crew lead sent it)
+    break_from: str | None = None   # None (Siesta) | "lead" (crew lead / coach sent it) | "self" (wearer chose it)
     extreme_heat: bool = False      # today's heat is Extreme danger: every break is a cool-down
     floor: B.Floor = field(default_factory=B.Floor)
     worked_since: float = 0.0       # working minutes since the last break
@@ -344,9 +344,10 @@ class Hub:
         if self.s.status in ("alert", "working", "cleared"):
             if self.s.status == "alert":
                 self.outcome("Break taken")
-            else:   # break without an alert (taken without one): log it like one
-                self.s.alerts_log.append({"minute": self.s.minutes[-1] if self.s.minutes else 0, "ts": time.time(),
-                                          "outcome": "Break taken", "reason": reason or "Break", "kind": kind or "reset"})
+            else:   # break without an alert: a wearer's own break isn't an alert; any other one is logged like one
+                if sender != "self":
+                    self.s.alerts_log.append({"minute": self.s.minutes[-1] if self.s.minutes else 0, "ts": time.time(),
+                                              "outcome": "Break taken", "reason": reason or "Break", "kind": kind or "reset"})
                 self.s.break_from = sender
             self.s.break_kind = kind or self.s.break_kind or "reset"
             self.s.escalation = None
@@ -585,7 +586,9 @@ class Hub:
                 self.s.age = int(msg["age"])
             await self.broadcast_state()
         elif cmd == "break":
-            await self.start_break()
+            # presenter C / phone "Taking a break"; from=self = a break the wearer chose (ends whenever they like)
+            own = msg.get("from") == "self"
+            await self.start_break(kind="reset" if own else None, sender="self" if own else None)
         elif cmd == "ignore":
             self.outcome("Ignored")
             self.s.status = "working"
