@@ -2,6 +2,101 @@
 
 _Last updated: Sat Dec 5, 2026. Submissions due Sun Dec 6, 4:00 pm; demos 6:00 pm._
 
+## v3 (SPEC_V3.md): the phone app is the hero
+
+Shots: `screenshots/v3/` (phone = iPhone 14 simulator, iOS 18.6; console = 1920×1080). Each was viewed and
+critiqued against the §5 checklist, fixed, and re-shot (three shoots: see "Critique log").
+
+### MVP feature checklist
+- [x] Onboarding welcome with a Metal heat-shimmer shader (`Shaders/Shimmer.metal`): `welcome.png`
+- [x] Pair: animated search → band card with signal → Paired; `ReplayBandSource` when no SDK: `pair.png`
+- [x] About you (age → 180−age limit, days in the heat), emergency contact + crew lead, alert permissions (in the onboarding flow)
+- [x] Today: readiness dial animated from 0, word Ready / Take it easy / Not today: `today.png`
+- [x] Four Why chips centered on your normal → sheet with 14 nights and shaded normal: `today.png`, `why.png`
+- [x] 14-night strip, acclimatization "Day 3 of 14" arc + "First week: highest risk": `today_risk.png`
+- [x] NWS hourly heat curve with bands, dashed "For you" curve, "Danger from 10 AM": `today_heat.png`
+- [x] Plan timeline (work blocks by zone, shade breaks): `today_risk.png`
+- [x] Risk map (HI × readiness, zone edges, today's dot + yesterday's faded dot, tap → one-line rule): `today_risk.png`
+- [x] Shift: "Next break" hero in a ring, "Planned 2:27 AM · Strain could cut it short": `shift.png`, `shift_near_hero.png`
+- [x] Pulse ribbon with the 180−age limit line: `shift_pulse.png`
+- [x] Thermometer 36.8–39 °C with 38.0/38.5 marks and the 10-min prediction cone (±1.96√v): `shift_near.png`
+- [x] Strain map with comet trail; heat stripes; Start/End shift: `shift_strain.png`
+- [x] Break now: deep-red takeover, heavy haptic, band signal, time-sensitive notification, Live Activity turns red: `break_now.png`, `island_break_now.png`
+- [x] After 60 s: crew lead notified (console row + "Crew lead Sam notified" on the phone): `break_now_lead.png`, `console_alert_lead.png`
+- [x] After 2 min (or HR still rising): "Calling Maria in 10…" with Cancel + countdown ring, then the call: `calling_countdown.png`, `calling.png`
+- [x] Break: recovery chart with the exponential fit drawn ahead, "~2 min until cleared": `break_fit.png`
+- [x] Cleared: green ring, success haptic, hydration nudge, Back to work: `cleared.png`
+- [x] Recovery τ learned per user (running mean); Me shows "Your recovery 2.7 min": `me.png`
+- [x] History: shift cards with stripes, duration, peak strain, breaks, alerts; alerts log: `history.png`
+- [x] Scrubbable shift view (slider drives stripes, numbers, strain map, thermometer): `shift_replay.png`
+- [x] Me: recovery, band status, age/limit, first heat day, units, contact, crew lead, privacy line, server, sign out: `me.png`
+- [x] Live Activity + Dynamic Island: compact flame + "12m" / "Break" / "2m" / "OK": `island_working.png`, `island_break_now.png`, `flow/*_island.png`
+- [x] Lock Screen Live Activity, normal + Break now: `lock_activity.png`, `lock_break_now.png` (see decision 3)
+- [x] Widget small (dial) + medium (dial + heat curve with danger window): `home_widget.png` (see decision 3)
+- [x] States: off wrist `state_offwrist.png`, stale/reconnecting `state_stale.png`, building baseline `state_baseline.png`;
+      also handled: not paired, offline (banner + outbox queue), low battery banner, manual heat index (`manualHeat`)
+- [x] Fall check: CoreMotion impact > 3 g then ~5 s still → "Are you OK?" 30 s → call (presenter `F` triggers it)
+- [x] On-device models in Swift (`Models/`): ECTemp, strain, alert rule, next break, cone, recovery fit. XCTest parity vs Python on S2
+- [x] Console: "Today's plan" (readiness grid, heat curve, plan bars) `console_plan.png`; "Live" `console_live.png`;
+      "No live band" rows for wearers without a band; the alert row slides to the top with a red pulse (measured 4–15 ms after the
+      alert state), escalation steps in the row: `console_alert.png`, `console_alert_lead.png`; cone on the thermometer
+- [x] Presenter: keys drive phone, console and Live Activity: `flow/1_countdown_*`, `flow/2_alert_*`, `flow/3_break_*`, `flow/4_cleared_*`
+
+### Real / estimated / simulated
+| | |
+|---|---|
+| **Real** | Readiness from the Sensor Bio API (20 wearers, 14 nights; `SENSORBIO_API_KEY`); NWS hourly heat index (`HEAT_SOURCE=nws`); the three gym rides' heart rate; Live Activity / Dynamic Island (system-rendered on the 15 Pro simulator); learned recovery τ; haptics |
+| **Estimated** | Core temp (ECTemp from heart rate, labelled "est."); strain; the 10-min cone; recovery fit / "cleared in"; readiness shift and work/rest splits (prototype rules, labelled) |
+| **Simulated / stand-in** | Shifts in the simulator are the recorded S2/S3 rides streamed by the backend (`LIVE_SOURCE=replay`), labelled "Sample shift"; band pairing without the SDK is a scripted walkthrough (labelled); the call is "Not a real call" unless Twilio is set; screenshots use `HEAT_SOURCE=july` (labelled "Preview: typical July afternoon…") because December has no danger window |
+
+### Decisions (v3)
+1. Adopted the user's Xcode project (`app/ios/Siesta.xcodeproj`, synchronized folders). The SiestaWidgets folder is also
+   compiled into the app (minus the bundle entry, plist, assets, fonts) so the activity attributes exist once, and the app
+   can render the widget/Live Activity views for screenshots.
+2. Fonts: Baloo 2 ExtraBold for numbers/titles; Instrument Sans (static instances cut with fontTools, OFL) for labels.
+3. **Lock Screen and Home Screen widget shots are in-app renders** (`Live/SystemPreview.swift`, only reachable with
+   `-shot lock|lockbreak|widget`) of the very same SwiftUI views the extension uses, with live data, on a stand-in Lock
+   Screen. `simctl` can't lock the simulator or add a widget, and driving the Simulator menu needs macOS Accessibility
+   permission for the terminal (the AppleScript attempt hung on that prompt). The Dynamic Island shots are real
+   system captures (app backgrounded on an iPhone 15 Pro simulator).
+4. Background updates: in the simulator the app is suspended in the background, so the Live Activity updates only while
+   the app runs. On the iPhone the BLE background mode keeps it alive with a paired band. (Not verified on device.)
+5. Copy: the forbidden-word rule (PRODUCT_SPEC §2) wins over the words "replay/simulated" in UI; honesty is kept with
+   "Sample shift", "Not a real call · Twilio not set up", "no SDK in this build", "est.", and the July preview label.
+6. Presenter `E` now jumps to the call countdown (SPEC_V3); the phone-drop check-in moved to `F`; `P` = pairing on the phone.
+7. "Cleared in" differs slightly between console (server rule) and phone (per-user exponential fit, τ prior); the phone is
+   the source of truth for the worker.
+8. Call message now matches the reason ("has not responded to a heat break alert" vs "may have collapsed").
+
+### Critique log (§5)
+- Shoot 1 → fixes: notification prompt over shots (skip in shot mode); crimson 47 unreadable (bone number, ember word);
+  risk map zones blurred (edge lines); °C marks on a °F screen (all temps via the unit setting); pulse trace clipped at the
+  top; content under the status bar (solid strip); Break/Cleared overflowed (compact hero "~2 min until cleared").
+- Shoot 2 → fixes: strain-map 38.0° label in °C; calling screen empty (caller rings); welcome shimmer showed seams at
+  edges; Why chart axis from 0; History labels wrapped; console heat curve collapsed; escalation hidden by the toast;
+  console rail said Working when Cleared; Lock Screen clock showed "AM".
+- Shoot 3: wording pass for check_copy; all shots re-taken.
+
+### Run (v3)
+```bash
+HEAT_SOURCE=july LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+scripts/sim.sh build                                   # build + install on the booted simulator (SIM_UDID to pick one)
+cd app/ios && xcodebuild test -project Siesta.xcodeproj -scheme Siesta -destination 'platform=iOS Simulator,name=Siesta iPhone 14' -derivedDataPath build -only-testing:SiestaTests CODE_SIGNING_ALLOWED=NO
+.venv/bin/python scripts/phone_shots_v3.py             # live phone shots (shift → alert → call → break → cleared)
+scripts/sim.sh shot <name> -shot today|why|history|pastshift|me|baseline|lock|lockbreak|widget [-onboarding]
+cd dashboard-v2 && npm run build && node scripts/shots_v3.mjs && node scripts/presenter_flow.mjs <15-Pro-udid>
+scripts/check_copy.sh
+```
+
+### Pitch cheat sheet (technical highlights)
+1. Readiness from the band's nights vs. your own 14-night normal shifts the NWS heat index: same weather, different plan.
+2. The Army's ECTemp Kalman filter runs on the phone, parity-tested against Python to 0.02 °C; alert fires at minute 22.
+3. A 10-minute prediction cone (±1.96√v) and "next break" = min(planned block, predicted limit − 5 min).
+4. Recovery is fitted live (HR = rest + A·e^(−t/τ)) and τ is learned per worker: "cleared in ~2 min".
+5. Escalation ladder: band buzz + Live Activity → crew lead at 60 s → automated call at 2 min, all visible on the console.
+
+---
+
 ## v2 (PRODUCT_SPEC.md): product front ends
 PRODUCT_SPEC.md overrides CLAUDE.md where they conflict. The backend, models and tests were kept and extended.
 New front ends: **`dashboard-v2/`** (crew console, Vite + React + TypeScript + d3-scale/d3-shape) and
@@ -69,7 +164,9 @@ New front ends: **`dashboard-v2/`** (crew console, Vite + React + TypeScript + d
 | `1` `2` `3` `4` | speeds | ×1, ×15, ×30, ×60 shift minutes per real minute |
 | `B` | B | start break |
 | `C` | C | end break (back to work, new work block) |
-| `E` | E | emergency flow: phone shows "Are you OK?" 30-s countdown, then calls |
+| `E` | E | v3: straight to "Calling Maria in 10…" on the phone, then the call |
+| `F` | F | phone-drop check-in: "Are you OK?" 30-s countdown, then calls |
+| `P` | P | pairing walkthrough opens on the phone |
 | `0` | 0 | reset |
 
 `/presenter/compare` is the experiment slide: three heat-stripe bands labelled T-shirt / Two hoodies / Two hoodies + breaks.
