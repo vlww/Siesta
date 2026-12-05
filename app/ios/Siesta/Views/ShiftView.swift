@@ -14,11 +14,8 @@ struct ShiftView: View {
                     NextBreakHero().enter()
                     vitals
                     live.opacity(dimmed ? 0.45 : 1).animation(S.spring, value: dimmed)
-                    VStack(spacing: 10) {
-                        QuietButton(title: "I feel unwell", color: S.ember) { store.feelUnwell() }
-                        PrimaryButton(title: "End shift", bg: S.surface, fg: S.bone) { store.endShift() }
-                    }
-                    .padding(.bottom, 24).id("actions")
+                    PrimaryButton(title: "End shift", bg: S.surface, fg: S.bone) { store.endShift() }
+                        .padding(.bottom, 24).id("actions")
                 } else {
                     idle.enter()
                 }

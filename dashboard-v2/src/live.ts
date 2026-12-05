@@ -51,7 +51,6 @@ export function useShift() {
           const who = "Wearer 5";
           if (ev.event === "alert") push(`${who} needs a break`, "alert");
           else if (ev.event === "break") push(`${who} is on a break`, "rest");
-          else if (ev.event === "unwell") push(`${who} feels unwell`, "alert");
           else if (ev.event === "cleared") push(`${who} is cleared`, "rest");
           else if (ev.event === "collapse" || ev.event === "checkin") push(`${who} may have fallen`, "alert");
           else if (ev.event === "ok") push(`${who} is OK`, "rest");

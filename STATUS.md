@@ -25,7 +25,7 @@ minute 22 on S2, core temp matches Python every minute) · `scripts/check_copy.s
   - Breaks are shaded bands and alerts are pins. Pinch to zoom, drag to scrub; release springs back to live.
   - End shift → summary (duration, peak strain, breaks, min near limit, alerts, barcode), saved to History when it came from the band.
 - [x] **Crew lead → worker**: console **Send break** → Break now on the phone ("From Sam", "Break from crew lead") + red LED + buzz. Measured 1–60 ms from click to alert state.
-- [x] **I feel unwell** (Shift): a cool-down starts at once ("Cool-down · you felt unwell") and the console shows "Wearer 5 feels unwell".
+- Removed (v3.2): the "I feel unwell" button and its break screen; you couldn't get back from it.
 - [x] **Breathing / SpO₂ chips** on Shift: shown only when a real band streams them (the ride exports have essentially none).
 - [x] **Presenter**: band LED, band source, heat source; "Use band" / "Use backup"; speed key `8` = ×8; compare line "Fixed plan: 15 min resting · Siesta: 10 min resting" (S3, `/api/compare`).
 - [x] **Recording**: `screenshots/v3/presenter_8x.mp4` (3:02, ×8). It runs from shift start to Break now at minute 22. Snaps `axis_020s/060s/120s/178s.png` show the axis growing from 0–2m to 0–5m to 0–15m.
@@ -74,7 +74,6 @@ minute 22 on S2, core temp matches Python every minute) · `scripts/check_copy.s
 - The console "Next break" floor carried over from the previous shift after a reset (showed 0 min). It is now keyed on shift minute too.
 - Other fixes:
   - Console toasts covered the stats: only the newest is shown, and Send break sits next to the status.
-  - The unwell hero had a dangling "cleared in".
   - The recovery chart's last x label was clipped.
   - The Live Activity showed a bare "bpm" and an empty bar with no data.
   - The pulse ribbon header duplicated the chart title (now "Pulse").
@@ -85,7 +84,7 @@ minute 22 on S2, core temp matches Python every minute) · `scripts/check_copy.s
 HEAT_SOURCE=july LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
 .venv/bin/python -m pytest -q && scripts/check_copy.sh
 cd app/ios && xcodebuild test -project Siesta.xcodeproj -scheme Siesta -destination 'platform=iOS Simulator,name=Siesta iPhone 14'
-SIM_UDID=<iPhone 14> .venv/bin/python scripts/phone_shots_v3.py        # live flow incl. crew-lead + unwell ("tail" = just those)
+SIM_UDID=<iPhone 14> .venv/bin/python scripts/phone_shots_v3.py        # live flow incl. crew-lead break ("tail" = just the crew-lead break)
 cd dashboard-v2 && npm run build && node scripts/shots_v3.mjs && node scripts/presenter_flow.mjs <15-Pro-udid>
 ```
 

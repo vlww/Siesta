@@ -263,7 +263,7 @@ function Hero({ shift, nb, cleared }: { shift: Shift; nb: number | null; cleared
     const done = cleared || ci === 0;
     return (
       <div className="hero">
-        <div className="label">{done ? "Break" : `${shift.break_from === "worker" ? "Unwell · " : ""}${shift.break_kind === "cooldown" ? "Cool-down" : "Reset"}${ci != null ? " · cleared in" : ""}`}</div>
+        <div className="label">{done ? "Break" : `${shift.break_kind === "cooldown" ? "Cool-down" : "Reset"}${ci != null ? " · cleared in" : ""}`}</div>
         <div className="hero-line">
           {done ? <div className="hero-word shade">Cleared</div>
             : ci != null ? <><div className="hero-num shade">~{Math.ceil(ci)}</div><div className="hero-unit">min</div></>
