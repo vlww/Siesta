@@ -21,7 +21,7 @@ after the OS update, see v3.1 notes).
 - Heat curve: hour labels spaced by width; plan bar drawn at real clock times (live forecast covers only the rest of today),
   with a Work/Break key; full width in the detail view.
 - Wearer N = position of the user ID in the sorted export folders (not a team number). No `data/team_labels.json` exists.
-- Shots: `node scripts/shots_v5.mjs` → `screenshots/v5/`. pytest 43 passed; check_copy PASS.
+- Shots: `node scripts/shots_v5.mjs` → `screenshots/v5/`. pytest 41 passed; check_copy PASS.
 
 ### What's on screen
 - [x] **Top bar**: wordmark, today's heat index + NWS zone, count pills (Alert / Break / Near limit / OK / Off shift), clock.
