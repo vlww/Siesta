@@ -23,7 +23,9 @@ struct RootView: View {
         @Bindable var store = store
         ZStack {
             S.bg.ignoresSafeArea()
-            if !store.onboarded {
+            if let k = store.shot, ["lock", "lockbreak", "widget"].contains(k) {
+                SystemPreview(kind: k).zIndex(10)
+            } else if !store.onboarded {
                 OnboardingView().transition(.opacity)
             } else {
                 VStack(spacing: 0) {

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useCrew, useHeat, useShift, useTick, useNextBreak, staleSeconds } from "./live";
+import { useCrew, useHeat, useShift, useTick, useNextBreak, staleSeconds, useJson } from "./live";
+import { HeatCurve } from "./ui/HeatCurve";
+import type { HourHeat } from "./ui/HeatCurve";
 import type { LogItem, Toast } from "./live";
 import type { Shift, Wearer, Heat } from "./types";
 import { C, readinessColor, readinessWord, zoneName } from "./theme";
@@ -12,7 +14,7 @@ import { Sparkline } from "./ui/Sparkline";
 import { ReadinessGrid } from "./ui/ReadinessGrid";
 import { useSize } from "./ui/useSize";
 
-type Tab = "now" | "readiness";
+type Tab = "plan" | "live";
 type Status = "Alert" | "Break" | "Working" | "Off";
 
 const clock = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -35,7 +37,9 @@ function usePresenterKeys(send: (m: object) => void) {
       else if (["1", "2", "3", "4"].includes(k)) send({ cmd: "speed", key: +k });
       else if (k === "b") send({ cmd: "break" });
       else if (k === "c") send({ cmd: "resume" });
-      else if (k === "e") send({ cmd: "checkin" });
+      else if (k === "e") send({ cmd: "call" });          // straight to "Calling Maria in 10…"
+      else if (k === "f") send({ cmd: "checkin" });       // phone-drop "Are you OK?"
+      else if (k === "p") send({ cmd: "pair" });          // pairing demo on the phone
       else if (k === "0") send({ cmd: "reset" });
     };
     window.addEventListener("keydown", on);
@@ -47,7 +51,7 @@ export function App() {
   const live = useShift();
   const crew = useCrew();
   const heat = useHeat();
-  const [tab, setTab] = useState<Tab>("now");
+  const [tab, setTab] = useState<Tab>("live");
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState<null | "heat" | "core">(null);
   useTick(250);
@@ -62,7 +66,7 @@ export function App() {
     <div className={`app ${s?.shift_state === "alert" ? "is-alert" : ""}`}>
       <TopBar heat={heat} online={live.online} tab={tab} setTab={setTab} log={live.log}
         onLog={() => setDrawer((d) => !d)} onHeatInfo={() => setSheet("heat")} />
-      {tab === "now" ? (
+      {tab === "live" ? (
         <div className="now">
           <CrewRail crew={crew?.wearers ?? null} shift={s} nb={nb} />
           <Selected shift={s} nb={nb} stale={isStale ? stale : null} live={live} onCoreInfo={() => setSheet("core")} />
@@ -86,8 +90,8 @@ function TopBar({ heat, online, tab, setTab, log, onLog, onHeatInfo }: {
       <img src="/brand/siesta_wordmark_white.svg" alt="Siesta" className="wordmark" />
       <div className="site">{heat?.place ?? "Austin, TX"}</div>
       <nav className="tabs">
-        <button className={tab === "now" ? "on" : ""} onClick={() => setTab("now")}>Crew now</button>
-        <button className={tab === "readiness" ? "on" : ""} onClick={() => setTab("readiness")}>Readiness</button>
+        <button className={tab === "plan" ? "on" : ""} onClick={() => setTab("plan")}>Today's plan</button>
+        <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>Live</button>
       </nav>
       <div className="spacer" />
       <button className="heat" onClick={onHeatInfo} aria-label="Heat index">
@@ -120,7 +124,7 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
       <h2 className="rail-h">On shift <span className="count">{working.length}</span></h2>
       {working.length === 0 && <div className="rail-empty">No one on shift</div>}
       {working.map(({ w, status }) => (
-        <div key={w.w} className={`row live ${status === "Alert" ? "row-alert" : ""} selected`}>
+        <div key={`${w.w}-${status}`} className={`row live ${status === "Alert" ? "row-alert" : ""} selected`}>
           <div className="row-top">
             <span className="row-name">{w.label}</span>
             <span className="row-status" style={{ color: statusColor[status] }}>{status}</span>
@@ -132,14 +136,15 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
             </span>
             <BandIcons shift={shift} />
           </div>
+          {status === "Alert" && <Escalation step={shift?.escalation ?? null} />}
           {onShift && <Stripes stripes={shift?.stripes ?? []} width={Math.max(100, size.w - 48)} height={14} minCols={40} />}
         </div>
       ))}
-      <h2 className="rail-h off">Off shift <span className="count">{off.length}</span></h2>
+      <h2 className="rail-h off">Not connected <span className="count">{off.length}</span></h2>
       {crew == null && <div className="rail-empty">Loading</div>}
       {off.map(({ w }) => (
         <div key={w.w} className="row off">
-          <span className="row-name">{w.label}</span>
+          <span className="row-name">{w.label} <span className="nc">No live band</span></span>
           <span className="row-ready">
             {w.score != null ? <><span className="rnum" style={{ color: readinessColor(w.score) }}>{w.score}</span> <span className="muted">{readinessWord(w.score)}</span></>
               : <span className="muted">No nights yet</span>}
@@ -147,6 +152,23 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
         </div>
       ))}
     </aside>
+  );
+}
+
+/** Escalation ladder for an unanswered alert: Break now → crew lead notified → calling the contact. */
+function Escalation({ step, inline }: { step: string | null; inline?: boolean }) {
+  const steps = [
+    { k: "alert", t: "Break now sent" },
+    { k: "lead", t: "Crew lead notified" },
+    { k: "calling", t: "Calling contact" },
+  ];
+  const at = step === "calling" ? 2 : step === "lead" ? 1 : 0;
+  return (
+    <div className={`esc ${inline ? "esc-inline" : ""}`}>
+      {steps.map((x, i) => (
+        <span key={x.k} className={i <= at ? (i === at ? "esc-on" : "esc-done") : "esc-todo"}>{x.t}</span>
+      ))}
+    </div>
   );
 }
 
@@ -183,7 +205,7 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
   const cleared = shift.shift_state === "cleared" && lastStripeRest;
   const w = size.w;
   const mapH = Math.max(220, Math.min(360, size.h - 600));
-  const thermoW = 190;
+  const thermoW = 330;
   const shiftMin = shift.minute ?? 0;
   const startClock = clock(new Date(Date.now() - shiftMin * 60_000));
   return (
@@ -210,7 +232,7 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
         </div>
         <div className="map-cell">
           <div className="label">Core temp (est.)</div>
-          <Thermometer core={shift.core_temp} height={mapH} width={thermoW} dim={dim} />
+          <Thermometer core={shift.core_temp} height={mapH} width={thermoW} dim={dim} cone={shift.cone} />
         </div>
       </div>
       <div className="stripes-full">
@@ -272,9 +294,44 @@ function Stat({ label, value, unit, onInfo }: { label: string; value: string; un
   );
 }
 
+type Today = { hours: HourHeat[]; heat: { now: number; label?: string } };
+
+/** Prototype plan rule (same as models/readiness.py): low readiness acts like a hotter day. */
+function planFor(peak: number, score: number | null, sick: boolean) {
+  const eff = peak + Math.max(0, 75 - (score ?? 75)) * 0.3;
+  if (sick || eff >= 125) return { zone: "Extreme danger", work: null as number | null, rest: null as number | null };
+  if (eff >= 103) return { zone: "Danger", work: 25, rest: 15 };
+  if (eff >= 90) return { zone: "Extreme caution", work: 40, rest: 15 };
+  return { zone: "Caution", work: 50, rest: 10 };
+}
+const zoneColor = (z: string) => (z === "Extreme danger" ? C.crimson : z === "Danger" ? C.ember : z === "Extreme caution" ? C.orange : C.amber);
+
+function PlanBar({ work, rest, zone, width }: { work: number | null; rest: number | null; zone: string; width: number }) {
+  const total = 8 * 60;
+  if (work == null || rest == null) {
+    return <svg width={width} height={18}><rect width={width} height={18} fill={C.crimson} fillOpacity={0.35} />
+      <text x={8} y={14} className="axis-label" fill={C.bone}>Light duty in the shade</text></svg>;
+  }
+  const blocks: { x: number; w: number; rest: boolean }[] = [];
+  for (let m = 0; m < total; m += work + rest) {
+    blocks.push({ x: m, w: Math.min(work, total - m), rest: false });
+    if (m + work < total) blocks.push({ x: m + work, w: Math.min(rest, total - m - work), rest: true });
+  }
+  const k = width / total;
+  return (
+    <svg width={width} height={18} role="img" aria-label={`Work ${work}, rest ${rest}`}>
+      {blocks.map((b, i) => <rect key={i} x={b.x * k} y={b.rest ? 4 : 0} width={Math.max(1, b.w * k - 1.5)} height={b.rest ? 10 : 18}
+        fill={b.rest ? C.shade : zoneColor(zone)} />)}
+    </svg>
+  );
+}
+
 function Readiness({ wearers }: { wearers: Wearer[] | null }) {
   const [ref, size] = useSize<HTMLDivElement>();
-  const atRisk = (wearers ?? []).filter((w) => w.sick || (w.score != null && w.score < 60))
+  const [aref, asize] = useSize<HTMLDivElement>();
+  const today = useJson<Today>("/api/today", 30 * 60_000);
+  const peak = today ? Math.max(...today.hours.map((h) => h.hi)) : null;
+  const rows = (wearers ?? []).filter((w) => w.score != null || w.sick)
     .sort((a, b) => (a.score ?? 0) - (b.score ?? 0));
   return (
     <div className="readiness">
@@ -288,21 +345,23 @@ function Readiness({ wearers }: { wearers: Wearer[] | null }) {
           <span><i className="sick" />Sick day</span>
         </div>
       </section>
-      <aside className="risk">
-        <h2 className="sec-h">At risk today</h2>
-        {wearers != null && atRisk.length === 0 && <div className="empty">Everyone is ready</div>}
-        {atRisk.map((w) => {
-          const main = w.history[w.history.length - 1]?.reason;
+      <aside className="risk plan" ref={aref}>
+        <h2 className="sec-h">Today's heat</h2>
+        {today && <HeatCurve hours={today.hours} width={asize.w - 48} height={210} />}
+        {today?.heat.label && <div className="label small">{today.heat.label}</div>}
+        <h2 className="sec-h plan-h">Plans, 8 AM to 4 PM</h2>
+        {peak != null && rows.map((w) => {
+          const p = planFor(peak, w.score, w.sick);
           return (
-            <div key={w.w} className="risk-row">
-              <div className="risk-num" style={{ color: readinessColor(w.score ?? 40) }}>{w.score ?? "–"}</div>
-              <div>
-                <div className="risk-name">{w.label}</div>
-                <div className="risk-why">{w.sick ? "Possible illness" : main ?? readinessWord(w.score)}</div>
-              </div>
+            <div key={w.w} className="plan-row">
+              <span className="plan-num" style={{ color: readinessColor(w.score ?? 40) }}>{w.score ?? "–"}</span>
+              <span className="plan-name">{w.label}</span>
+              <span className="plan-split" style={{ color: zoneColor(p.zone) }}>{p.work != null ? `${p.work}/${p.rest}` : "Shade"}</span>
+              <PlanBar work={p.work} rest={p.rest} zone={p.zone} width={Math.max(120, asize.w - 330)} />
             </div>
           );
         })}
+        <div className="label small">Work/rest minutes. Prototype rule, not an official standard.</div>
       </aside>
     </div>
   );

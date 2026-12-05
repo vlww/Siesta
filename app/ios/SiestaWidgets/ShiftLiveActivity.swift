@@ -68,7 +68,7 @@ extension ShiftActivityAttributes.ContentState {
     var compactText: String {
         switch phase {
         case .working: nextBreakMin.map { "\($0)m" } ?? "–"
-        case .breakNow: "Now"
+        case .breakNow: "Break"
         case .onBreak: clearedInMin.map { "\($0)m" } ?? "–"
         case .cleared: "OK"
         }
