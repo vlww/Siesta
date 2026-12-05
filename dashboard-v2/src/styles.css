@@ -71,7 +71,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .hero-num { font: 800 120px/1 var(--display); font-variant-numeric: tabular-nums; transition: color 300ms; }
 .hero-num.in-ring { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 14px; }
 .hero-unit { font: 800 48px/1 var(--display); color: var(--muted); }
-.hero-word { font: 800 104px/200px var(--display); white-space: nowrap; }
+.hero-word { font: 800 96px/.95 var(--display); height: 200px; display: flex; align-items: center; overflow-wrap: normal; }
 .hero-alert .hero-word { animation: enter 300ms ease-out; }
 .muted-num { color: var(--muted); }
 .stat-num { font: 800 96px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -134,9 +134,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .top { height: 88px; gap: 24px; padding: 0 32px; }
   .main { padding: 16px 32px 12px; gap: 12px; }
   .hero-ring { width: 170px; height: 170px; }
-  .hero-word { line-height: 170px; }
   .stat-num { font-size: 80px; }
-  .hero-word { font-size: 88px; }
+  .hero-word { font-size: 88px; height: 170px; }
   .hero-unit { font-size: 40px; }
   .risk { width: 340px; }
 }
