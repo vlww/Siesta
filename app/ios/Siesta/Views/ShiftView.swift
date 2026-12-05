@@ -4,6 +4,7 @@ struct ShiftView: View {
     @Environment(Store.self) private var store
 
     var body: some View {
+        @Bindable var store = store
         ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -11,9 +12,13 @@ struct ShiftView: View {
                 if let banner { banner.enter() }
                 if store.onShift {
                     NextBreakHero().enter()
+                    vitals
                     live.opacity(dimmed ? 0.45 : 1).animation(S.spring, value: dimmed)
-                    PrimaryButton(title: "End shift", bg: S.surface, fg: S.bone) { store.endShift() }
-                        .padding(.bottom, 24)
+                    VStack(spacing: 10) {
+                        QuietButton(title: "I feel unwell", color: S.ember) { store.feelUnwell() }
+                        PrimaryButton(title: "End shift", bg: S.surface, fg: S.bone) { store.endShift() }
+                    }
+                    .padding(.bottom, 24)
                 } else {
                     idle.enter()
                 }
@@ -26,6 +31,7 @@ struct ShiftView: View {
             Task { try? await Task.sleep(for: .seconds(0.6)); withAnimation { proxy.scrollTo(a, anchor: .top) } }
         }
         }
+        .sheet(item: $store.summary) { ShiftSummaryView(summary: $0).environment(store) }
     }
 
     private var dimmed: Bool { store.isStale || store.offWrist }
@@ -40,154 +46,183 @@ struct ShiftView: View {
     }
 
     @ViewBuilder private var bandChip: some View {
-        let replay = store.shift == nil || !store.band.available
         if store.offWrist { Chip(text: "Off wrist", color: S.orange) }
         else if store.isStale { Chip(text: "Reconnecting", color: S.orange) }
         else if !store.online { Chip(text: "Offline", color: S.muted) }
-        else if store.onShift { Chip(text: replay ? "Sample shift" : "Band on", color: S.shade) }
+        else if store.onShift { LightChip(light: store.band.light) }
         else if store.band.paired || store.band.connected { Chip(text: "Band ready", color: S.shade) }
         else { Chip(text: "Band not paired", color: S.muted) }
     }
 
     private var banner: AnyView? {
         if store.offWrist {
-            return AnyView(StateBanner(icon: "hand.raised", title: "Band is off your wrist",
-                                       text: "Put it back on, snug above the wrist bone. Siesta pauses alerts until it reads your pulse.", tint: S.orange))
+            return AnyView(StateBanner(icon: "hand.raised", title: "Band off your wrist", text: "Alerts pause until it's back.", tint: S.orange))
         }
         if store.isStale {
             let age = Int((store.shift?.last_reading_age_s ?? 180) / 60)
             return AnyView(StateBanner(icon: "antenna.radiowaves.left.and.right", title: "No reading for \(max(2, age)) min",
-                                       text: "Reconnecting to your band. Last numbers shown faded.", tint: S.orange))
+                                       text: "Reconnecting to your band.", tint: S.orange))
         }
         if !store.online && store.onShift {
-            return AnyView(StateBanner(icon: "wifi.slash", title: "No network",
-                                       text: "Alerts still run on your phone. Updates for your crew lead are queued.", tint: S.muted))
+            return AnyView(StateBanner(icon: "wifi.slash", title: "No network", text: "Alerts still run here.", tint: S.muted))
         }
-        if let b = store.band.battery, b < 20 {
-            return AnyView(StateBanner(icon: "battery.25", title: "Band battery \(b)%", text: "Charge it on your next break.", tint: S.amber))
+        if let b = store.lowBattery {
+            return AnyView(StateBanner(icon: "battery.25", title: "Band battery \(b)%", text: "Charge it on your break.", tint: S.amber))
         }
         return nil
     }
 
+    /// Small live chips: breathing and SpO2, shown only when the band sends them.
+    @ViewBuilder private var vitals: some View {
+        let items: [(String, String, String)] = [
+            store.breathing.map { ("Breathing", "\(Int($0.rounded()))", "/min") },
+            store.spo2.map { ("SpO₂", "\(Int($0.rounded()))", "%") },
+        ].compactMap { $0 }
+        if !items.isEmpty {
+            HStack(spacing: 10) {
+                ForEach(items, id: \.0) { k, v, u in
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Caption(k)
+                        Text(v).font(S.num(22)).foregroundStyle(S.bone).contentTransition(.numericText())
+                        Caption(u)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(S.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                Spacer()
+            }
+            .transition(.opacity)
+        }
+    }
+
     private var live: some View {
         let m = store.model
-        return VStack(alignment: .leading, spacing: 24) {
+        let data = ChartData.build(model: m, secs: store.secs, band: store.bandMinutes, alerts: store.shift?.alerts_log ?? [], limit: store.hrLimit)
+        return VStack(alignment: .leading, spacing: 26) {
             PulseRibbon(beats: store.beats, ibi: store.lastIbi, hr: m.hrNow, limit: store.hrLimit, live: !dimmed)
-                .frame(height: 130).id("pulse")
+                .frame(height: 110).id("pulse")
+            ShiftCharts(data: data, fmt: store.temp).id("charts")
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    SectionTitle("Core temp")
-                    Caption("est.")
+                    SectionTitle("Strain map")
                     Spacer()
-                    Text(m.coreNow.map(store.temp) ?? "–").font(S.num(34)).foregroundStyle(m.coreNow.map(S.core) ?? S.muted)
-                        .contentTransition(.numericText()).animation(S.spring, value: m.coreNow)
-                }
-                Thermometer(core: m.coreNow, cone: m.cone, dim: dimmed, fmt: store.temp).frame(height: 190)
-                if let p = m.projected10 {
-                    Text(coneLine(p)).font(S.body).foregroundStyle(p.hi >= Strain.coreLimit ? S.orange : S.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionTitle("Strain")
-                    Spacer()
-                    Text(m.strainNow.map { String(format: "%.1f", $0) } ?? "–").font(S.num(34)).foregroundStyle(m.strainNow.map(S.strain) ?? S.muted)
-                    Caption(m.strainNow.map { Strain.zone($0).rawValue } ?? "")
+                    if let s = m.strainNow { Caption(Strain.zone(s).rawValue, color: S.strain(s)) }
                 }
                 StrainMap(minutes: m.minutes, core: m.core, hr: m.hr, limit: store.hrLimit, fmt: store.temp).frame(height: 230)
             }
             .id("strain")
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Caption("This shift, one stripe a minute")
-                    Spacer()
-                    Caption(m.minutes.last.map { Fmt.hm($0 + 1) } ?? "")
-                }
-                ShiftStripes(stripes: m.stripes).frame(height: 34)
-            }
-            if store.shift?.rate ?? 1 > 1 || !store.band.available {
-                Caption("Sample shift from an earlier indoor cycling session\(store.shift.map { $0.rate > 1 ? ", \(Int($0.rate))x speed" : "" } ?? ""). Core temp and strain are estimates from heart rate.")
-            }
         }
-    }
-
-    private func coneLine(_ p: CoreTemp.ConePoint) -> String {
-        if p.hi >= Strain.coreLimit {
-            return "In 10 min: \(store.temp(p.core)), could reach \(store.temp(p.hi)). The \(store.temp(Strain.coreLimit)) limit is inside the range."
-        }
-        return "In 10 min: about \(store.temp(p.core)) (\(store.temp(p.lo)) to \(store.temp(p.hi)))."
     }
 
     private var idle: some View {
         VStack(alignment: .leading, spacing: 24) {
-            VStack(spacing: 12) {
+            if let first = store.today?.blocks.first(where: { $0.kind == "work" }) {
                 ZStack {
                     Ring(frac: 0, color: S.bone, width: 10)
                     VStack(spacing: -6) {
-                        Text(planText).font(S.num(64)).foregroundStyle(S.bone)
-                        Caption("work / rest, min")
+                        Text("\(first.end - first.start)").font(S.num(80)).foregroundStyle(S.bone)
+                        Caption("min to first break")
                     }
                 }
                 .frame(width: 220, height: 220)
-                Text("Start your shift and Siesta counts down to every break.").font(S.body).foregroundStyle(S.muted)
-                    .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
             PrimaryButton(title: "Start shift") { store.startShift() }
-            if let last = store.history.first {
+            if let last = store.allShifts.first {
                 VStack(alignment: .leading, spacing: 8) {
-                    Caption("Last shift · \(last.minutes) min · peak strain \(String(format: "%.1f", last.peak_strain))")
-                    ShiftStripes(stripes: last.stripes).frame(height: 30)
+                    HStack {
+                        SectionTitle("Last shift")
+                        Spacer()
+                        Caption("\(Fmt.duration(last.minutes)) · peak \(String(format: "%.1f", last.peak_strain))")
+                    }
+                    ShiftStripes(stripes: last.stripes, minCols: 1).frame(height: 30)
                 }
             }
-            PulseRibbon(beats: [], ibi: 0.8, hr: nil, limit: store.hrLimit, live: false).frame(height: 110)
         }
-    }
-
-    private var planText: String {
-        guard let p = store.today?.plan, let w = p.work_min, let r = p.rest_min else { return "–" }
-        return "\(w)/\(r)"
     }
 }
 
-/// The hero: minutes to the next break inside a ring that empties as the block runs down.
+/// The band's light, as a chip: what the wrist shows right now.
+struct LightChip: View {
+    let light: BandLight
+    var body: some View {
+        let (text, color): (String, Color) = switch light {
+        case .breakNow: ("Band red", S.ember)
+        case .soon: ("Band amber", S.amber)
+        case .cleared: ("Band green", S.shade)
+        case .pairing, .paired: ("Band blue", Color(hex: 0x6f9fd8))
+        case .off: ("Band on", S.shade)
+        }
+        Chip(text: text, color: color)
+    }
+}
+
+/// The hero: minutes to the next break inside a ring that empties as it runs down.
 struct NextBreakHero: View {
     @Environment(Store.self) private var store
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let nb = store.nextBreak(at: ctx.date)
-            let m = store.model
-            let work = Double(store.shift?.work_min ?? 50)
-            let frac = nb.map { $0 / work } ?? 0
-            let cut = (m.nextBreak.predicted ?? 999) < (m.nextBreak.planned ?? 999)
-            let color: Color = (nb ?? 99) <= 2 ? S.ember : cut ? S.orange : S.bone
-            VStack(spacing: 14) {
-                ZStack {
-                    Ring(frac: frac, color: color, width: 12)
-                    VStack(spacing: -10) {
-                        Text(nb.map { "\(Int($0.rounded(.up)))" } ?? "–").font(S.num(110)).foregroundStyle(color)
+            let shown = nb.map { min(99, Int($0.rounded(.up))) }
+            let color: Color = (nb ?? 99) <= 2 ? S.ember : (nb ?? 99) <= 5 ? S.orange : S.bone
+            ZStack {
+                Ring(frac: nb.map { $0 / 30 } ?? 1, color: nb == nil ? S.shade : color, width: 12)
+                VStack(spacing: -10) {
+                    if let shown {
+                        Text("\(shown)").font(S.num(110)).foregroundStyle(color)
                             .contentTransition(.numericText(countsDown: true)).monospacedDigit()
-                            .animation(S.spring, value: nb.map { Int($0.rounded(.up)) })
+                            .animation(S.spring, value: shown)
                         Text("min to next break").font(S.text(15, .medium)).foregroundStyle(S.muted)
+                    } else {
+                        Text("Steady").font(S.num(64)).foregroundStyle(S.shade)
+                        Text("no break due").font(S.text(15, .medium)).foregroundStyle(S.muted)
                     }
                 }
-                .frame(width: 250, height: 250)
-                Text(subline(cut: cut, planned: m.nextBreak.planned, at: ctx.date))
-                    .font(S.text(16, .medium)).foregroundStyle(cut ? S.orange : S.muted)
-                    .multilineTextAlignment(.center)
             }
+            .frame(width: 250, height: 250)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(nb.map { "Next break in \(Int($0.rounded(.up))) minutes" } ?? "Next break unknown")
+            .accessibilityLabel(shown.map { "Next break in \($0) minutes" } ?? "No break due")
         }
     }
+}
 
-    private func subline(cut: Bool, planned: Double?, at now: Date) -> String {
-        guard let p = planned else { return "Strain decides your next break" }
-        let at = now.addingTimeInterval(max(0, p) * 60 / max(1, store.shift?.rate ?? 1))
-        let clock = at.formatted(date: .omitted, time: .shortened)
-        return cut ? "Planned \(clock) · Strain is cutting it short" : "Planned \(clock) · Strain could cut it short"
+/// End shift: what the shift took, saved to History when it came from the band.
+struct ShiftSummaryView: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let summary: ShiftSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Capsule().fill(S.rule).frame(width: 40, height: 4).frame(maxWidth: .infinity).padding(.top, 8)
+            VStack(alignment: .leading, spacing: -4) {
+                Text("Shift done").font(S.num(40, relativeTo: .largeTitle)).foregroundStyle(S.bone)
+                Caption("\(summary.start.formatted(date: .omitted, time: .shortened)) – \(summary.end.formatted(date: .omitted, time: .shortened))")
+            }
+            Text(Fmt.duration(summary.minutes)).font(S.num(80)).foregroundStyle(S.bone)
+            ShiftStripes(stripes: summary.stripes, minCols: 1).frame(height: 56)
+            Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 16) {
+                GridRow {
+                    stat(String(format: "%.1f", summary.peak), "peak strain", S.strain(summary.peak))
+                    stat("\(summary.breaks)", summary.breaks == 1 ? "break" : "breaks", S.shade)
+                }
+                GridRow {
+                    stat("\(summary.nearLimit)", "min near limit", summary.nearLimit > 0 ? S.orange : S.bone)
+                    stat("\(summary.alerts.count)", summary.alerts.count == 1 ? "alert" : "alerts", summary.alerts.isEmpty ? S.bone : S.ember)
+                }
+            }
+            Spacer()
+            PrimaryButton(title: "Done") { dismiss() }
+        }
+        .padding(24)
+        .background(S.bg.ignoresSafeArea())
+        .presentationBackground(S.bg)
+        .presentationDetents([.large])
+    }
+
+    private func stat(_ v: String, _ l: String, _ c: Color) -> some View {
+        VStack(alignment: .leading, spacing: -4) { Text(v).font(S.num(40)).foregroundStyle(c); Caption(l) }
     }
 }
 
@@ -201,7 +236,7 @@ struct StateBanner: View {
             Image(systemName: icon).font(.system(size: 18, weight: .semibold)).foregroundStyle(tint).frame(width: 24)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(S.strong).foregroundStyle(S.bone)
-                Text(text).font(S.label).foregroundStyle(S.muted).fixedSize(horizontal: false, vertical: true)
+                if !text.isEmpty { Text(text).font(S.label).foregroundStyle(S.muted).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
         }
