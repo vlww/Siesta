@@ -46,6 +46,10 @@ _Last updated: Fri Dec 4, 2026 (evening). Submissions due Sun Dec 6, 4:00 pm; de
       band, Sign in, Pair band, Simulate collapse). Overlays: Alert (red, phone vibrates, band buzz + red LED),
       Break (recovery curve, "cleared to go back", band green), Collapse countdown (30 s), Calling.
 - [x] Collapse detection on the phone accelerometer: impact > 3 g, then 5 s still.
+- [x] **Ran end to end on an Android 15 emulator** (AVD `siesta`, Pixel 7) against the backend: Today showed readiness 58,
+      risk map, Danger 25/15. Live replay of S2 → **red alert overlay at minute 22** (37.81 °C est., 164 bpm, PSI 5.8) →
+      Start break → recovery 155→132→110→99 → **"Cleared to go back"**. You → Simulate a collapse → countdown → Call now →
+      "Calling Mom", simulated (backend logged `SIMULATED CALL`). The real accelerometer drop wasn't tested (emulator).
 
 ## Stubbed / simulated / not yet verified
 - **Band actions are untested on hardware.** `SensorBioBandSource` signs in, pairs, streams HR and HRV, buzzes and
@@ -56,7 +60,7 @@ _Last updated: Fri Dec 4, 2026 (evening). Submissions due Sun Dec 6, 4:00 pm; de
 - **Emergency call is simulated** until Twilio env vars are set (UI and log both say "simulated").
 - The no-SDK stub (`app/android/src/nosdk`) exists only for builds where the SDK can't be fetched. It reports
   "unavailable", and the app runs on Replay.
-- Buddy alert after an ignored alert (prototype feature) isn't built.
+- Buddy alert after an ignored alert (prototype feature) isn't built. The call message only names the buddy.
 
 ## Needs a human
 1. **Which phone?** If the demo phone is an **iPhone**: install Xcode (App Store, ~15 GB), then either port `app/`

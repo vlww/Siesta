@@ -136,7 +136,8 @@ class Hub:
                 s.status, s.reason = "alert", reason
                 s.alerts += 1
                 self.note(f"Break alert at minute {int(minute)}: {reason}.")
-                await self.to_phones({"cmd": "alert", "reason": reason, "minute": minute})
+                now = {"core_est": round(s.core[-1], 3), "hr": float(hr), "psi": round(psi(s.core[-1], hr, HR_REST), 2)}
+                await self.to_phones({"cmd": "alert", "reason": reason, "minute": minute, **now})
                 await self.to_dashes({"type": "event", "event": "alert", "reason": reason, "minute": minute})
         elif s.status in ("alert", "break"):
             if s.status == "break":

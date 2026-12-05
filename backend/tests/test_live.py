@@ -33,6 +33,7 @@ def test_replay_alert_at_22_then_cleared():
                 break
         assert alert is not None and alert["minute"] == 22
         assert "38.0" in alert["reason"]
+        assert alert["hr"] == 164 and abs(alert["core_est"] - 37.814) < 0.002   # minute-22 readings ride along
         ev = drain_until(dash, lambda x: x.get("event") == "alert")
         assert ev["minute"] == 22
 
