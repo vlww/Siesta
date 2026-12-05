@@ -510,6 +510,7 @@ final class Store {
 
     // MARK: alert -> escalation
     func raiseBreakNow() {
+        guard onboarded || shot != nil else { return }   // never interrupt onboarding / pairing
         if case .breakNow = alarm { return }
         if case .callCountdown = alarm { return }
         if case .calling = alarm { return }
@@ -566,6 +567,7 @@ final class Store {
     }
 
     func startCallCountdown() {
+        guard onboarded || shot != nil else { return }   // never interrupt onboarding / pairing
         cancelTimers()
         send(["type": "escalate", "step": "calling"])
         UINotificationFeedbackGenerator().notificationOccurred(.error)
@@ -588,6 +590,7 @@ final class Store {
     }
 
     func startAreYouOK() {
+        guard onboarded || shot != nil else { return }   // never interrupt onboarding / pairing
         if case .areYouOK = alarm { return }
         send(["type": "collapse"])
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
@@ -612,6 +615,7 @@ final class Store {
 
     @MainActor
     func callForHelp() async {
+        guard onboarded || shot != nil else { return }   // never interrupt onboarding / pairing
         withAnimation(S.spring) { alarm = .calling(message: "", placed: false) }
         var body: [String: Any] = ["reason": "No response to a heat alert", "contact_name": contact, "buddy": crewLead,
                                    "location": "Austin, TX"]
