@@ -29,14 +29,23 @@ def band(score: int | None) -> str | None:
     return "Good" if score >= 75 else "Fair" if score >= 55 else "Low"
 
 
-def team_labels() -> dict[int, str]:
-    f = DATA / "team_labels.json"
+def _labels_file(name: str) -> dict[int, str]:
+    f = DATA / name
     if not f.exists():
         return {}
     try:
         return {int(k): str(v) for k, v in json.loads(f.read_text()).items()}
     except Exception:  # noqa: BLE001
         return {}
+
+
+def team_labels() -> dict[int, str]:
+    """Labels by wearer number. First names (data/display_names.json, written by scripts/make_display_names.py with the
+    crew's permission for the demo; gitignored) win over team labels; DISPLAY_NAMES=off hides them."""
+    teams = _labels_file("team_labels.json")
+    if env("DISPLAY_NAMES", "on").lower() != "off":
+        teams.update(_labels_file("display_names.json"))
+    return teams
 
 
 def label(w: int, me: bool, teams: dict[int, str]) -> str:

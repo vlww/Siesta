@@ -20,6 +20,9 @@ after the OS update, see v3.1 notes).
 - Chart "now" dot no longer animates (it lagged on window resize).
 - Heat curve: hour labels spaced by width; plan bar drawn at real clock times (live forecast covers only the rest of today),
   with a Work/Break key; full width in the detail view.
+- **First names on screen (demo only, with the crew's permission)**: `scripts/make_display_names.py` writes
+  `data/display_names.json` (gitignored, first names only) from the org list; `/api/crew` labels use it. Delete the file
+  or set `DISPLAY_NAMES=off` to go back to "Wearer N". Tests run with names off. The phone wearer stays "You".
 - Wearer N = position of the user ID in the sorted export folders (not a team number). No `data/team_labels.json` exists.
 - Shots: `node scripts/shots_v5.mjs` → `screenshots/v5/`. pytest 41 passed; check_copy PASS.
 
