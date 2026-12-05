@@ -230,20 +230,34 @@ async def api_rides():
 
 
 # ---------------------------------------------------------------- SDK token
-@app.post("/api/sdk-token")
-async def api_sdk_token():
-    """Mint a single-use Sensor Bio SDK token. The SDK key never leaves the backend."""
-    key = env("SENSORBIO_SDK_KEY")
-    if not key:
-        raise HTTPException(503, "SENSORBIO_SDK_KEY is not configured")
+async def mint_sdk_token() -> dict:
+    """Mint a fresh single-use SDK token (HTTP/2). SDKKey if set, else the org APIKey. Keys never leave here."""
+    sdk_key, api_key = env("SENSORBIO_SDK_KEY"), env("SENSORBIO_API_KEY")
+    if sdk_key:
+        auth = f"SDKKey {sdk_key}"
+    elif api_key:
+        auth = f"APIKey {api_key}"
+    else:
+        raise HTTPException(503, "no Sensor Bio key configured")
     async with httpx.AsyncClient(http2=True, timeout=20) as c:
-        r = await c.post(f"{SENSORBIO_BASE}/sdk/v1/token", json={}, headers={"Authorization": f"SDKKey {key}"})
-    if r.status_code != 200:
+        r = await c.post(f"{SENSORBIO_BASE}/sdk/v1/token", json={}, headers={"Authorization": auth})
+    if r.status_code not in (200, 201):
         log.warning("sdk-token mint failed: HTTP %s", r.status_code)
         raise HTTPException(502, f"Sensor Bio returned HTTP {r.status_code}")
     b = r.json()
     return {"sdk_token": b.get("sdk_token"), "organization_id": b.get("organization_id"),
-            "expires_at": b.get("expires_at"), "user_id": env("MY_USER_ID") or None}
+            "expires_at": b.get("expires_at")}
+
+
+@app.post("/sdk/token")
+async def sdk_token():
+    """Single-use token for one registerUser call. The app mints a new one for every call."""
+    return await mint_sdk_token()
+
+
+@app.post("/api/sdk-token")
+async def api_sdk_token():
+    return await mint_sdk_token()
 
 
 # ---------------------------------------------------------------- emergency
