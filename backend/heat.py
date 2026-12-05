@@ -24,11 +24,10 @@ def day_hours(heat: dict) -> list[dict]:
 
 
 def heat_source() -> str:
-    """HEAT_SOURCE=nws|july. Default: july when the shift feed is replayed, NWS otherwise."""
+    """HEAT_SOURCE=nws|july. Default: the real NWS forecast; the hot-day profile is opt-in (HEAT_SOURCE=july or
+    ?scenario=hot per request, the console's "Hot day" setting)."""
     src = env("HEAT_SOURCE", "").lower()
-    if src in ("nws", "july"):
-        return src
-    return "july" if env("LIVE_SOURCE", "").lower() == "replay" else "nws"
+    return "july" if src == "july" else "nws"
 
 
 def heat_index_f(temp_f: float, rh: float) -> float:
@@ -78,6 +77,8 @@ async def nws_heat(lat: float, lon: float, client: httpx.AsyncClient | None = No
     try:
         pts = (await client.get(f"https://api.weather.gov/points/{lat:.4f},{lon:.4f}", headers=headers)).json()
         url = pts["properties"]["forecastHourly"]
+        rel = ((pts["properties"].get("relativeLocation") or {}).get("properties") or {})
+        place = f"{rel['city']}, {rel['state']}" if rel.get("city") and rel.get("state") else "Austin, TX"
         periods = (await client.get(url, headers=headers)).json()["properties"]["periods"]
         per = periods[0]
 
@@ -99,7 +100,7 @@ async def nws_heat(lat: float, lon: float, client: httpx.AsyncClient | None = No
             elif seen and st[:10] != seen:
                 break
         out = {"heat_index_f": hi, "temp_f": t, "rh": rh, "band": nws_band(hi), "source": "nws",
-               "hourly": hourly, "day": day, "peak_f": max([x["hi"] for x in day] or [hi]), "place": "Austin, TX",
+               "hourly": hourly, "day": day, "peak_f": max([x["hi"] for x in day] or [hi]), "place": place,
                "label": f"NWS hourly forecast, {per.get('startTime', '')[:16]}"}
         CACHE[key] = (time.time(), out)
         return {**out, "cached": False}

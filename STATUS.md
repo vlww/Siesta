@@ -10,6 +10,19 @@ alert, detail for another wearer, readiness, readiness hover), shot three times,
 iOS not re-tested in this pass (no phone code changed; `xcodebuild test` still blocked by the simulator service error
 after the OS update, see v3.1 notes).
 
+### v4.1 (Sat Dec 5, afternoon)
+- **Real weather by default**: `/api/heat` and `/api/today` use the NWS hourly forecast unless `HEAT_SOURCE=july` is set
+  (replay no longer implies the hot-day profile). Place name comes from NWS. `?scenario=hot` gives the hot-day profile per request.
+- **Settings (gear, top right)**: Heat = Live weather / Hot day 104° (labelled "Hot day" in the top bar; feels-like on
+  every card and the heat curves follow), Place = Austin / Houston / Phoenix / Miami, Theme = Dark / Light. Kept in localStorage.
+- Heat index and clock now in Instrument Sans (clock 24px). Card header: "Feels" and "Readiness" captions under the numbers;
+  name/pill wrap and feels hides on very narrow cards; zero count pills hide under 1500px.
+- Chart "now" dot no longer animates (it lagged on window resize).
+- Heat curve: hour labels spaced by width; plan bar drawn at real clock times (live forecast covers only the rest of today),
+  with a Work/Break key; full width in the detail view.
+- Wearer N = position of the user ID in the sorted export folders (not a team number). No `data/team_labels.json` exists.
+- Shots: `node scripts/shots_v5.mjs` → `screenshots/v5/`. pytest 43 passed; check_copy PASS.
+
 ### What's on screen
 - [x] **Top bar**: wordmark, today's heat index + NWS zone, count pills (Alert / Break / Near limit / OK / Off shift), clock.
   "Offline · cached" shows only when the live link drops.
@@ -59,7 +72,7 @@ after the OS update, see v3.1 notes).
 
 ### Run (v4)
 ```bash
-HEAT_SOURCE=july LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
 cd dashboard-v2 && npm run build && node scripts/shots_v4.mjs     # → screenshots/v4/
 .venv/bin/python -m pytest -q && scripts/check_copy.sh
 ```

@@ -121,3 +121,17 @@ def test_sdk_token_endpoint_never_returns_key(monkeypatch):
         b = c.post("/sdk/token").json()
     assert b == {"sdk_token": "sbst_x", "organization_id": "org", "expires_at": "t"}
     assert calls[0]["http2"] is True and "APIKey" in calls
+
+
+def test_scenario_hot_and_live_default():
+    r = client.get("/api/heat?scenario=hot").json()
+    assert r["source"] == "preview" and r["band"] == "Danger" and 103 <= r["heat_index_f"] <= 106
+    t = client.get("/api/today?scenario=hot").json()
+    assert t["heat"]["source"] == "preview" and len(t["hours"]) >= 10
+
+
+def test_heat_source_defaults_to_nws(monkeypatch):
+    from backend.heat import heat_source
+    monkeypatch.delenv("HEAT_SOURCE", raising=False)
+    monkeypatch.setenv("LIVE_SOURCE", "replay")
+    assert heat_source() == "nws"

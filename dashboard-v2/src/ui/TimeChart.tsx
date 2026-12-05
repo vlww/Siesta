@@ -84,7 +84,7 @@ export function TimeChart(p: Props) {
         </g>
       ))}
       {p.now && (
-        <g transform={`translate(${x(p.now[0])},${y(p.now[1])})`} style={{ transition: "transform 400ms var(--spring)" }}>
+        <g transform={`translate(${x(p.now[0])},${y(p.now[1])})`}>
           <circle r={compact ? 14 : 20} fill={nowC} fillOpacity={0.12} className="halo" />
           <circle r={compact ? 8 : 11} fill={nowC} fillOpacity={0.25} />
           <circle r={compact ? 4.5 : 6} fill={nowC} />

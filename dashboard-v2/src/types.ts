@@ -52,7 +52,7 @@ export type Wearer = {
 };
 export type Crew = { as_of?: string; source?: string; count: number; wearers: Wearer[] };
 export type Heat = {
-  heat_index_f: number; band: string; label: string; place?: string; peak_f?: number;
+  heat_index_f: number; band: string; label: string; place?: string; peak_f?: number; source?: string;
   hourly?: { hour: string; heat_index_f: number }[];
 };
 export type HourHeat = { hour: number; hi: number; eff: number; zone: string };
