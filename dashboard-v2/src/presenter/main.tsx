@@ -12,6 +12,10 @@ function Controls() {
   useTick(250);
   const s = live.shift;
   const nb = useNextBreak(s, live.recvAt);
+  const [heatSrc, setHeatSrc] = useState<string>("…");
+  useEffect(() => { fetch("/api/today").then((r) => r.json()).then((t) => setHeatSrc(`${t.heat?.source ?? "?"} · ${t.heat?.label ?? ""}`)).catch(() => {}); }, []);
+  const led = s?.led ?? { color: "off", blink: false };
+  const ledColor: Record<string, string> = { blue: "#6f9fd8", amber: "#f2b45a", red: "#e0401c", green: "#8db7b9", off: "#33201b" };
   const btn = (label: string, m: object, cls = "") => (
     <button className={`pbtn ${cls}`} onClick={() => live.send(m)}>{label}</button>
   );
@@ -23,10 +27,20 @@ function Controls() {
         <div><span className="label">Next break</span><b>{nb != null ? nb.toFixed(1) : "–"}</b></div>
         <div><span className="label">Speed</span><b>×{s?.rate ?? 1}</b></div>
         <div><span className="label">Link</span><b>{live.online ? "on" : "off"}</b></div>
+        <div><span className="label">Band LED</span><b><i className={`led ${led.blink ? "blink" : ""}`} style={{ background: ledColor[led.color] ?? "#33201b" }} /> {led.color}</b></div>
+      </div>
+      <div className="pres-read">
+        <div><span className="label">Band source</span><b>{s?.band_source === "band" ? "Sensor Bio band (SDK)" : "backup stream (recorded S2)"}</b></div>
+        <div><span className="label">Heat source</span><b>{heatSrc}</b></div>
+      </div>
+      <div className="pres-speeds">
+        {btn("Use band", { cmd: "band_source", use: "band" }, s?.band_source === "band" ? "on" : "")}
+        {btn("Use backup", { cmd: "band_source", use: "backup" }, s?.band_source !== "band" ? "on" : "")}
       </div>
       {btn("R · start / restart replayed shift", { cmd: "feed" }, "wide")}
       <div className="pres-speeds">
         {[1, 2, 3, 4].map((k) => btn(`${k} · ×${[1, 15, 30, 60][k - 1]}`, { cmd: "speed", key: k }))}
+        {btn("8 · ×8", { cmd: "speed", key: 8 })}
       </div>
       {btn("B · start break", { cmd: "break" }, "wide")}
       {btn("C · end break", { cmd: "resume" }, "wide")}
@@ -51,6 +65,8 @@ function Compare() {
     { key: "S3", label: "Two hoodies + breaks" },
   ];
   const cols = rides ? Math.max(...bands.map((b) => rides[b.key]?.length ?? 0)) : 40;
+  const [cmp, setCmp] = useState<{ fixed_rest_min: number; siesta_rest_min: number } | null>(null);
+  useEffect(() => { fetch("/api/compare").then((r) => r.json()).then(setCmp).catch(() => {}); }, []);
   return (
     <div className="compare" ref={ref}>
       <h1 className="cmp-title">Same rider. Same bike. Three outfits.</h1>
@@ -64,6 +80,7 @@ function Compare() {
         </div>
       ))}
       <div className="cmp-foot label">One stripe per minute, colored by heat strain. Blue = break.</div>
+      {cmp && <div className="cmp-rest">Fixed plan: {cmp.fixed_rest_min} min resting · Siesta: {cmp.siesta_rest_min} min resting</div>}
     </div>
   );
 }

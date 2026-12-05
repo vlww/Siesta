@@ -28,7 +28,7 @@ struct PulseRibbon: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Caption("Heart rate")
                 Spacer()
-                Text(live && hr != nil ? "\(Int(hr!.rounded()))" : "–").font(S.num(40)).foregroundStyle(!live ? S.muted : over ? S.ember : S.bone)
+                Text(hr.map { "\(Int($0.rounded()))" } ?? "").font(S.num(40)).foregroundStyle(!live ? S.muted : over ? S.ember : S.bone)
                     .contentTransition(.numericText()).animation(S.spring, value: hr)
                 Caption("bpm")
             }
@@ -61,7 +61,7 @@ struct PulseRibbon: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(hr.map { "Heart rate \(Int($0)) beats per minute, limit \(limit)" } ?? "Heart rate unavailable")
+        .accessibilityLabel(hr.map { "Heart rate \(Int($0)), limit \(limit)" } ?? "Heart rate unavailable")
     }
     private var over: Bool { (hr ?? 0) > Double(limit) }
 }
@@ -96,7 +96,7 @@ struct ShiftStripes: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 3))
-        .accessibilityLabel("Shift heat stripes, \(stripes.count) minutes, \(stripes.filter(\.rest).count) on break")
+        .accessibilityLabel("Strain stripes, \(stripes.count) minutes")
     }
 }
 
@@ -150,7 +150,7 @@ struct Thermometer: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(core.map { "Core temperature estimate \(fmt($0)). In 10 minutes about \(cone.last.map { fmt($0.core) } ?? "the same")" } ?? "Core temperature unavailable")
+        .accessibilityLabel(core.map { "Core temp, est. \(fmt($0))" } ?? "Core temperature unavailable")
     }
 }
 
@@ -205,7 +205,7 @@ struct StrainMap: View {
             g.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(S.bone))
         }
         .accessibilityElement()
-        .accessibilityLabel("Strain map: heart rate against core temperature, last 10 minutes")
+        .accessibilityLabel("Strain map, heart rate by core")
     }
 }
 
@@ -235,7 +235,7 @@ struct ReadinessDial: View {
         }
         .onChange(of: score) { _, v in withAnimation(S.spring) { shown = Double(v) } }
         .accessibilityElement()
-        .accessibilityLabel("Heat readiness \(score) out of 100, \(S.word(score))")
+        .accessibilityLabel("Heat readiness \(score), \(S.word(score))")
     }
 }
 
@@ -296,12 +296,12 @@ struct RiskMap: View {
                     let b = HeatPlan.band(HeatPlan.effective(h, readiness: Int(s)))
                     UISelectionFeedbackGenerator().selectionChanged()
                     withAnimation(S.spring) {
-                        picked = b.work.map { "\(b.name): work \($0) min, rest \(b.rest!) min" } ?? "\(b.name): light duty in the shade only"
+                        picked = b.work.map { "\(b.name): work \($0), rest \(b.rest!)" } ?? "\(b.name): light duty only"
                     }
                 }
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Risk map. Today: readiness \(score), heat index \(Int(hi)) degrees")
+        .accessibilityLabel("Risk map: readiness \(score), heat \(Int(hi))°")
     }
 }

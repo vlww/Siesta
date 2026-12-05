@@ -39,9 +39,9 @@ enum PairFailure: String, Equatable {
         case .bluetoothOff: "Turn on Bluetooth in Control Center."
         case .scanTimeout: "Charge the band, hold it close."
         case .connectTimeout, .connectionLost: "Keep the band close and retry."
-        case .notConfirmed: "Press the band's button when it blinks."
+        case .notConfirmed: "Press the button when it blinks."
         case .deviceUnavailable: "Close the Sensor Bio app, retry."
-        case .serialRequired, .serialMismatch: "Ask your crew lead for your band."
+        case .serialRequired, .serialMismatch: "Ask your crew lead."
         case .signIn: "Check the server in Me, retry."
         }
     }

@@ -78,7 +78,7 @@ export function PulseRibbon({ beats, lastIbi, hr, live, height = 140, windowS = 
     <div className="ribbon" style={{ height }}>
       <canvas ref={canvas} className="ribbon-canvas" />
       <div className="ribbon-hr">
-        <div ref={hrEl} className="ribbon-hr-num">{live && hr != null ? Math.round(hr) : "–"}</div>
+        <div ref={hrEl} className="ribbon-hr-num">{hr != null ? Math.round(hr) : ""}</div>
         <div className="label">bpm</div>
       </div>
     </div>

@@ -18,7 +18,7 @@ export function Thermometer({ core, height, width = 300, dim, cone = [] }: Props
   const mean = cone.map((p, i) => `${i ? "L" : "M"}${xs(i)},${y(p[1])}`).join("");
   const tip = cone[cone.length - 1];
   return (
-    <svg width={width} height={height} className="thermo" role="img" aria-label="Core temp (est.) with the next 10 minutes">
+    <svg width={width} height={height} className="thermo" role="img" aria-label="Core temp (est.), next 10 min">
       <rect x={bx} y={top} width={barW} height={bottom - top} fill={C.surface} stroke={C.rule} />
       <rect x={bx} y={fillTop} width={barW} height={bottom - fillTop}
         fill={core != null ? coreColor(core) : C.rule} fillOpacity={dim ? 0.4 : 1}

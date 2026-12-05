@@ -44,7 +44,7 @@ struct OnboardingView: View {
 
     private var you: some View {
         @Bindable var store = store
-        return page(2, "About you", "Your heart-rate limit and how used to the heat your body is.") {
+        return page(2, "About you", "Your limits in the heat.") {
             VStack(alignment: .leading, spacing: 22) {
                 HStack {
                     VStack(alignment: .leading, spacing: -4) {
@@ -66,8 +66,6 @@ struct OnboardingView: View {
                     Spacer()
                     AcclimArc(day: days + 1)
                 }
-                Text("Almost half of heat deaths at work happen on the first day. Siesta is strictest for your first two weeks.")
-                    .font(S.label).foregroundStyle(S.muted).fixedSize(horizontal: false, vertical: true)
             }
             .animation(S.spring, value: days)
         } action: {
@@ -78,7 +76,7 @@ struct OnboardingView: View {
 
     private var people: some View {
         @Bindable var store = store
-        return page(3, "Who to call", "If you don't answer a break alert, your crew lead is told. If you still don't, Siesta calls your contact.") {
+        return page(3, "Who to call", "If you miss a break alert.") {
             VStack(spacing: 0) {
                 entry("Emergency contact", $store.contact)
                 Rule()
@@ -100,18 +98,18 @@ struct OnboardingView: View {
 
     @State private var notifs: Bool?
     private var alerts: some View {
-        page(4, "Break alerts", "Siesta buzzes your band and your phone, even with the screen locked.", next: "Start using Siesta") {
+        page(4, "Break alerts", "Band and phone, even locked.", next: "Start using Siesta") {
             VStack(alignment: .leading, spacing: 0) {
-                perm("bell.badge.fill", "Time-sensitive alerts", "Break now, cleared, and the call countdown.", notifs) {
+                perm("bell.badge.fill", "Time-sensitive alerts", "Break now and Cleared", notifs) {
                     Task {
                         let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .timeSensitive])) ?? false
                         await MainActor.run { withAnimation(S.spring) { notifs = ok } }
                     }
                 }
                 Rule()
-                perm("rectangle.inset.topright.filled", "Lock Screen", "Next break and heart rate on your Lock Screen during a shift.", true) {}
+                perm("rectangle.inset.topright.filled", "Lock Screen", "Next break and heart rate", true) {}
                 Rule()
-                perm("iphone.radiowaves.left.and.right", "Fall check", "A hard impact then no movement asks \"Are you OK?\"", true) {}
+                perm("iphone.radiowaves.left.and.right", "Fall check", "After a hard fall", true) {}
             }
         } action: {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -155,7 +153,7 @@ struct WelcomeView: View {
             .clipped()
             VStack(alignment: .leading, spacing: 14) {
                 Logo(height: 44)
-                Text("The weather app says how hot it is. Siesta says how much heat you can take today.")
+                Text("How much heat can you take?")
                     .font(S.text(20, .medium, relativeTo: .title3)).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
                 Caption("Built on the Sensor Bio band.")
                 PrimaryButton(title: "Get started", action: next).padding(.top, 14)
