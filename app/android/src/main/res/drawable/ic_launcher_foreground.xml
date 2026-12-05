@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flame from brand/siesta_app_icon.svg (same path and placement). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:translateX="342" android:translateY="232" android:scaleX="1.7" android:scaleY="1.7">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M82,297 C40,294 5,262 4,212 C2,150 50,116 74,72 C86,50 96,30 103,6 C122,40 137,74 139,108 C140,124 137,140 133,152 C147,136 153,116 158,86 C184,118 199,160 198,214 C197,262 166,293 124,297 C140,280 146,250 138,222 C130,192 111,168 105,128 C99,158 86,182 80,214 C74,246 72,280 82,297 Z" />
+    </group>
+</vector>
