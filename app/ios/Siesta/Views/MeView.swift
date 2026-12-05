@@ -27,7 +27,7 @@ struct MeView: View {
                     row("Status", store.band.connected ? "Connected" : store.band.paired ? "Paired" : "Not paired",
                         store.band.connected ? S.shade : S.muted)
                     row("Battery", store.band.battery.map { "\($0)%" } ?? "–")
-                    row("Source", store.band.available ? "Sensor Bio SDK" : "Replay (no SDK in this build)")
+                    row("Source", store.band.available ? "Sensor Bio SDK" : "Sample shifts (no SDK in this build)")
                     Button { pairing = true } label: {
                         Text(store.band.paired ? "Pair again" : "Pair band").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
                     }

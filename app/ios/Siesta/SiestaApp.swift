@@ -66,7 +66,7 @@ struct RootView: View {
             collapse.onCollapse = { [weak store] in if store?.onShift == true { store?.startAreYouOK() } }
             collapse.start()
             if store.shot == "me" { store.tab = .me }
-            if store.shot == "history" || store.shot == "replay" { store.tab = .history }
+            if store.shot == "history" || store.shot == "pastshift" { store.tab = .history }
             if ["shift", "stale", "offwrist"].contains(store.shot ?? "") { store.tab = .shift }
         }
     }

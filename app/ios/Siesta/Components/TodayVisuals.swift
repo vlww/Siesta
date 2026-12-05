@@ -89,18 +89,17 @@ struct WhySheet: View {
                     .annotation(position: .top, alignment: .leading) { Caption("Your normal", color: S.shade) }
                 ForEach(Array(pts.enumerated()), id: \.offset) { i, p in
                     LineMark(x: .value("night", p.0), y: .value(signal.rawValue, p.1)).foregroundStyle(S.bone.opacity(0.5))
-                        .interpolationMethod(.monotone)
                     PointMark(x: .value("night", p.0), y: .value(signal.rawValue, p.1))
                         .foregroundStyle(i == pts.count - 1 ? S.orange : S.bone).symbolSize(i == pts.count - 1 ? 110 : 34)
                 }
             }
-            .chartYScale(domain: .automatic(includesZero: false))
+            .chartYScale(domain: (min(vals.min() ?? mean, mean - sd) * 0.92)...(max(vals.max() ?? mean, mean + sd) * 1.06))
             .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
                 AxisValueLabel { if let d = v.as(Double.self) { Text(signal.format(d)).font(S.label).foregroundStyle(S.muted) } } } }
-            .chartXAxis { AxisMarks(values: .stride(by: .day, count: 4)) { _ in
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(S.label).foregroundStyle(S.muted) } }
             .frame(height: 230)
-            Caption("Last \(pts.count) nights from your band. Shaded: your normal range.")
+            Caption("\(pts.count) nights from your band. Shaded: your normal.")
             Spacer(minLength: 0)
         }
         .padding(22)
