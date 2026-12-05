@@ -43,7 +43,7 @@ enum PairFailure: String, Equatable {
         case .notConfirmed: "Press the button when it blinks."
         case .deviceUnavailable: "Close the Sensor Bio app, retry."
         case .serialRequired, .serialMismatch: "Ask your coach or lead."
-        case .signIn: "Check the server in Me, retry."
+        case .signIn: "Check your Wi-Fi, then retry."
         case .noBandSupport: "Rebuild in Xcode 26 or later."
         }
     }
