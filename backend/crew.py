@@ -88,6 +88,15 @@ def night_reason(h: dict) -> str | None:
     return worst[1] if worst[0] > 0.5 else None
 
 
+def _num(v):
+    """JSON-safe number: None for missing/NaN."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return None if f != f else round(f, 2)
+
+
 def summarize(p: dict, teams: dict[int, str], device: dict | None = None) -> dict:
     hist = p.get("hist") or []
     h = hist[-1] if hist else None
@@ -102,7 +111,9 @@ def summarize(p: dict, teams: dict[int, str], device: dict | None = None) -> dic
         "sick": bool(h["sick"]) if h else False,
         "last7": [x["score"] for x in hist[-7:]],
         "history": [{"date": x["date"], "score": x["score"], "sick": x["sick"],
-                     "sensorbio_recovery": x.get("sens"), "reason": night_reason(x)} for x in hist[-14:]],
+                     "sensorbio_recovery": x.get("sens"), "reason": night_reason(x),
+                     "signals": {k: _num(x.get(k)) for k in ("asleep", "rhr", "hrv", "rr")}} for x in hist[-14:]],
+        "normal": {k: _num((p.get("base") or {}).get(k)) for k in ("asleep", "rhr", "hrv", "rr")},
         "drivers": drivers(h, p.get("base") or {}) if h else [],
         "device": device or {"battery": None, "last_sync": None},
     }

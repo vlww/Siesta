@@ -13,7 +13,9 @@ from pydantic import BaseModel
 
 from backend import crew as crewmod
 from backend.config import DATA, DEFAULT_LAT, DEFAULT_LON, ROOT, SENSORBIO_BASE, env
-from backend.heat import heat_source, nws_heat, preview_july
+from backend.heat import day_hours, heat_source, nws_heat, preview_july
+from models.readiness import effective_heat_index, work_plan, zone as heat_zone
+from models.strain import check_alert
 from backend.live import hub, live_source
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
@@ -73,6 +75,97 @@ async def api_me(hi: float | None = Query(None, ge=60, le=140), preview: str | N
         return crewmod.me_view(c, heat["heat_index_f"], heat)
     except LookupError as e:
         raise HTTPException(404, str(e)) from e
+
+
+def readiness_word(score: int | None) -> str | None:
+    return None if score is None else "Ready" if score >= 75 else "Take it easy" if score >= 55 else "Not today"
+
+
+def plan_blocks(hours: list[dict], score: int, sick: bool, start: int = 8, end: int = 16) -> list[dict]:
+    """Work/rest blocks from shift start to end; each block uses the work plan for that hour's heat."""
+    by_hour = {h["hour"]: h["hi"] for h in hours}
+    out, t = [], start * 60
+    while t < end * 60:
+        hi = by_hour.get(t // 60, by_hour.get(max(by_hour) if by_hour else 12, 90))
+        z, w, r = work_plan(hi, score, sick)
+        if w is None:
+            out.append({"start": t, "end": end * 60, "kind": "light", "zone": z})
+            break
+        w_end = min(end * 60, t + w)
+        out.append({"start": t, "end": w_end, "kind": "work", "zone": z})
+        t = w_end
+        if t >= end * 60:
+            break
+        r_end = min(end * 60, t + r)
+        out.append({"start": t, "end": r_end, "kind": "rest", "zone": z})
+        t = r_end
+    return out
+
+
+@app.get("/api/today")
+async def api_today(lat: float = DEFAULT_LAT, lon: float = DEFAULT_LON, hi: float | None = None):
+    """Everything the phone's Today tab (and the widget) needs in one call."""
+    heat = await heat_for(lat, lon, None)
+    hours = day_hours(heat)
+    if hi is not None:   # manual heat index (no location): scale the day's curve so "now" = hi
+        shift = hi - heat["heat_index_f"]
+        hours = [{"hour": h["hour"], "hi": round(h["hi"] + shift, 1)} for h in hours]
+    c = await crewmod.get_crew()
+    me = crewmod.me_view(c, hi if hi is not None else heat["heat_index_f"], heat)
+    score, sick = me.get("score"), me.get("sick", False)
+    for h in hours:
+        h["eff"] = round(effective_heat_index(h["hi"], score), 1) if score is not None else h["hi"]
+        h["zone"] = heat_zone(h["eff"])
+
+    def first_at(key: str, lo: float):
+        return next((h["hour"] for h in hours if h[key] >= lo), None)
+
+    return {
+        "score": score, "word": readiness_word(score), "sick": sick, "nights": me.get("nights", 0),
+        "nights_needed": max(0, 3 - (me.get("nights") or 0)) if score is None else 0,
+        "history": me.get("history", []), "normal": me.get("normal", {}), "drivers": me.get("drivers", []),
+        "age": me.get("age"), "device": me.get("device"),
+        "heat": {"now": heat["heat_index_f"], "band": heat.get("band"), "label": heat.get("label"),
+                 "source": heat.get("source")},
+        "hours": hours,
+        "danger_from": {"heat": first_at("hi", 103), "you": first_at("eff", 103)},
+        "extreme_from": {"heat": first_at("hi", 90), "you": first_at("eff", 90)},
+        "plan": me.get("plan"),
+        "blocks": plan_blocks(hours, score, sick) if score is not None else [],
+    }
+
+
+SESSIONS = [("S2", "2026-12-01T22:29"), ("S3", "2026-12-02T09:56"), ("S1b", "2026-12-02T14:47")]
+
+
+@app.get("/api/history")
+async def api_history():
+    """Past shifts: the recorded sessions on file plus shifts finished since the server started."""
+    out = list(reversed(hub.finished))
+    f = DATA / "rides_minute.json"
+    if f.exists():
+        rides = json.loads(f.read_text())
+        for key, start in SESSIONS:
+            rows = rides.get(key) or []
+            mins = [r[0] for r in rows]
+            core = [r[4] for r in rows]
+            hr = [r[2] for r in rows]
+            alerts, fired = [], False
+            for i, r in enumerate(rows):
+                if r[6] == "break":
+                    if fired and alerts and alerts[-1]["outcome"] == "No break taken":
+                        alerts[-1]["outcome"] = "Break taken"
+                    fired = False
+                    continue
+                if not fired and check_alert(mins[: i + 1], core[: i + 1], hr[: i + 1], 20):
+                    fired = True
+                    alerts.append({"minute": r[0], "reason": "Core temp rising", "outcome": "No break taken"})
+            breaks = sum(1 for i, r in enumerate(rows) if r[6] == "break" and (i == 0 or rows[i - 1][6] != "break"))
+            out.append({"id": key.lower(), "start": start, "minutes": len(rows),
+                        "peak_strain": round(max((r[5] for r in rows), default=0), 1), "breaks": breaks,
+                        "alerts": alerts,
+                        "rows": [[r[0], r[2], round(r[4], 3), round(r[5], 2), r[6] == "break"] for r in rows]})
+    return out
 
 
 @app.get("/api/rides")
