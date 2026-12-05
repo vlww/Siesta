@@ -12,8 +12,15 @@ TTL = 3600
 # A typical Austin July afternoon, used only when ?preview=july (labelled as a preview in the UI).
 JULY = {"temp_f": 98, "rh": 39}
 # Typical Austin July day by hour (temp F, RH %), 2 pm = the values above. For the 8-hour outlook.
-JULY_HOURS = {10: (90, 55), 11: (93, 49), 12: (95, 45), 13: (97, 41), 14: (98, 39), 15: (99, 37), 16: (99, 37),
+JULY_HOURS = {6: (79, 78), 7: (80, 76), 8: (83, 70), 9: (87, 62), 10: (90, 55), 11: (93, 49), 12: (95, 45), 13: (97, 41), 14: (98, 39), 15: (99, 37), 16: (99, 37),
               17: (98, 38), 18: (96, 41), 19: (93, 46), 20: (89, 53), 21: (86, 58), 22: (84, 62)}
+
+
+def day_hours(heat: dict) -> list[dict]:
+    """Today's heat index by hour, 6 AM-8 PM: [{"hour": 6, "hi": 81.2}, ...]."""
+    if heat.get("day"):
+        return heat["day"]
+    return [{"hour": h, "hi": heat_index_f(*JULY_HOURS[h])} for h in range(6, 21)]
 
 
 def heat_source() -> str:
@@ -55,7 +62,7 @@ def preview_july() -> dict:
     hi = heat_index_f(JULY["temp_f"], JULY["rh"])
     hourly = [{"hour": f"{h}:00", "heat_index_f": heat_index_f(*JULY_HOURS[h])} for h in range(14, 23)]
     return {"heat_index_f": hi, "temp_f": JULY["temp_f"], "rh": JULY["rh"], "band": nws_band(hi),
-            "hourly": hourly, "peak_f": max(x["heat_index_f"] for x in hourly), "place": "Austin, TX",
+            "hourly": hourly, "peak_f": max(heat_index_f(*v) for v in JULY_HOURS.values()), "place": "Austin, TX",
             "source": "preview", "label": "Preview: typical July afternoon in Austin (not a forecast)"}
 
 
@@ -81,8 +88,18 @@ async def nws_heat(lat: float, lon: float, client: httpx.AsyncClient | None = No
         t, rh = hi_of(per)
         hi = heat_index_f(t, rh)
         hourly = [{"hour": x.get("startTime", "")[11:16], "heat_index_f": heat_index_f(*hi_of(x))} for x in periods[:9]]
+        # the coming working day, 6 AM-8 PM (today, or tomorrow once today's is over)
+        day, seen = [], None
+        for x in periods[:48]:
+            st = x.get("startTime", "")
+            h = int(st[11:13] or 0)
+            if 6 <= h <= 20 and (seen is None or st[:10] == seen):
+                seen = st[:10]
+                day.append({"hour": h, "hi": heat_index_f(*hi_of(x))})
+            elif seen and st[:10] != seen:
+                break
         out = {"heat_index_f": hi, "temp_f": t, "rh": rh, "band": nws_band(hi), "source": "nws",
-               "hourly": hourly, "peak_f": max(x["heat_index_f"] for x in hourly), "place": "Austin, TX",
+               "hourly": hourly, "day": day, "peak_f": max([x["hi"] for x in day] or [hi]), "place": "Austin, TX",
                "label": f"NWS hourly forecast, {per.get('startTime', '')[:16]}"}
         CACHE[key] = (time.time(), out)
         return {**out, "cached": False}

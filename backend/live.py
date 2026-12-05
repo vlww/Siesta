@@ -78,6 +78,33 @@ class Session:
     last_ts: float | None = None    # wall time of the last minute added (stale check)
     band: dict = field(default_factory=lambda: {"connected": None, "worn": None, "battery": None})
     checkin: bool = False           # "Are you OK?" running on the phone
+    escalation: str | None = None   # None | "lead" (crew lead notified) | "calling" (calling the contact)
+    alerts_log: list[dict] = field(default_factory=list)
+    started_at: float = field(default_factory=time.time)
+    core_v: list[float] = field(default_factory=list)
+
+    def cone(self, minutes: int = 10) -> list[list[float]]:
+        """Projected core temp for the next 10 min (heart rate continues its 3-min slope), mean ± 1.96·√v."""
+        from models.ectemp import ectemp  # noqa: F401
+        if len(self.hr) < 4 or not self.core_v:
+            return []
+        b2, b1, b0, gamma, sigma = -4.5714, 384.4286, -7887.1, 0.022 ** 2, 18.88
+        ct, vm, vc = self.core[-1], self.core_v[-1], self.core_v[-1]
+        slope = (self.hr[-1] - self.hr[-4]) / 3
+        m0 = self.minutes[-1]
+        out = [[m0, round(ct, 3), round(ct - 1.96 * vc ** .5, 3), round(ct + 1.96 * vc ** .5, 3)]]
+        for k in range(1, minutes + 1):
+            h = min(200, max(50, self.hr[-1] + slope * k))
+            vm += gamma
+            c = b2 * ct * ct + b1 * ct + b0
+            dc = 2 * b2 * ct + b1
+            K = vm * dc / (dc * dc * vm + sigma * sigma)
+            ct += K * (h - c)
+            vm = (1 - K * dc) * vm
+            vc += gamma * 4
+            w = 1.96 * vc ** .5
+            out.append([m0 + k, round(ct, 3), round(ct - w, 3), round(ct + w, 3)])
+        return out
 
     def raw_next_break(self) -> tuple[float | None, float | None, float | None]:
         """(next break, planned, predicted) in minutes, from the current minute; None where unknown."""
@@ -142,6 +169,8 @@ class Session:
             "stripes": [{"s": round(x, 1), "rest": b} for x, b in zip(self.strain_hist, self.on_break)],
             "rate": self.speed, "last_reading_age_s": round(time.time() - self.last_ts, 1) if self.last_ts else None,
             "band": self.band, "checkin": self.checkin,
+            "escalation": self.escalation, "alerts_log": self.alerts_log[-20:],
+            "cone": self.cone() if self.status in ("working", "alert", "cleared") else [],
         }
 
     def shift_state(self) -> str:
@@ -183,7 +212,24 @@ class Hub:
     # ------------------------------------------------------------ model step
     plan: tuple[int | None, int | None] = (None, None)   # (work, rest) minutes, set by main.py from /api/me
 
+    finished: list[dict] = []
+
+    def archive(self) -> None:
+        s = self.s
+        if len(s.minutes) < 3:
+            return
+        rows = [[m, h, round(c, 3), round(x, 2), b] for m, h, c, x, b in zip(s.minutes, s.hr, s.core, s.strain_hist, s.on_break)]
+        self.finished.append({
+            "id": f"live{int(s.started_at)}", "start": time.strftime("%Y-%m-%dT%H:%M", time.localtime(s.started_at)),
+            "minutes": len(rows), "peak_strain": round(max(s.strain_hist), 1),
+            "breaks": sum(1 for i, b in enumerate(s.on_break) if b and (i == 0 or not s.on_break[i - 1])),
+            "alerts": [{"minute": a["minute"], "reason": a["reason"], "outcome": a["outcome"] or "No break taken"}
+                       for a in s.alerts_log],
+            "rows": rows})
+        self.finished = self.finished[-20:]
+
     def reset(self, source: str = "none", ride: str | None = None) -> None:
+        self.archive()
         age, speed, band = self.s.age, self.s.speed, self.s.band
         self.s = Session(source=source, ride=ride, age=age, speed=speed, band=band)
         self.s.work_min, self.s.rest_min = self.plan
@@ -198,6 +244,7 @@ class Hub:
         est = ectemp(s.hr)   # full re-run keeps the filter exact; 1-min series are short
         s.core = [c for c, _ in est]
         s.core_sd = [float(sd) for _, sd in est]
+        s.core_v = [float(sd) ** 2 for _, sd in est]
         if len(s.core) >= 2 and s.core[-2] < CORE_LIMIT <= s.core[-1]:
             self.note("Core temp (est.) crossed 38.0 °C.")
         s.strain_hist.append(psi(s.core[-1], hr, HR_REST))
@@ -215,6 +262,9 @@ class Hub:
             if reason and (s.status == "working" or self._rearmed()):
                 s.status, s.reason = "alert", reason
                 s.alerts += 1
+                s.alerts_log.append({"minute": minute, "ts": time.time(), "outcome": None,
+                                     "reason": "Heart rate high" if reason.startswith("Heart") else
+                                     "Planned break" if reason.startswith("Planned") else "Core temp rising"})
                 self.note(f"Break alert at minute {int(minute)}: {reason}.")
                 now = {"core_est": round(s.core[-1], 3), "hr": float(hr), "psi": round(psi(s.core[-1], hr, HR_REST), 2)}
                 await self.to_phones({"cmd": "alert", "reason": reason, "minute": minute, **now})
@@ -224,6 +274,8 @@ class Hub:
                 s.break_hr.append(float(hr))
             if cleared_to_return(hr):   # under 110: cleared (also if they stopped without tapping "break")
                 s.status, s.reason = "cleared", None
+                self.outcome("Cleared")
+                s.escalation = None
                 self.note(f"Cleared to go back: heart rate {int(hr)} is under 110.")
                 self.new_block()
                 await self.to_phones({"cmd": "cleared", "hr": hr, "minute": minute})
@@ -251,8 +303,15 @@ class Hub:
         last = next((e["minute"] for e in reversed(self.s.log) if e["msg"].startswith("Cleared")), None)
         return last is None or (self.s.minutes[-1] - last) >= 5
 
+    def outcome(self, text: str) -> None:
+        if self.s.alerts_log and self.s.alerts_log[-1]["outcome"] in (None, "Break taken"):
+            self.s.alerts_log[-1]["outcome"] = text
+
     async def start_break(self) -> None:
         if self.s.status in ("alert", "working"):
+            if self.s.status == "alert":
+                self.outcome("Break taken")
+            self.s.escalation = None
             self.s.status = "break"
             self.s.break_hr = []
             self.note("Break started.")
@@ -416,6 +475,24 @@ class Hub:
             await self.to_phones({"cmd": "checkin"})
             await self.to_dashes({"type": "event", "event": "checkin"})
             await self.broadcast_state()
+        elif cmd == "escalate":
+            step = msg.get("step")
+            self.s.escalation = step if step in ("lead", "calling") else None
+            if step == "lead":
+                self.note("No response to the alert: crew lead notified.")
+                await self.to_dashes({"type": "event", "event": "lead"})
+            elif step == "calling":
+                self.note("Calling the emergency contact.")
+                await self.to_dashes({"type": "event", "event": "calling"})
+            await self.broadcast_state()
+        elif cmd == "pair":
+            await self.to_phones({"cmd": "pair"})
+        elif cmd == "call":
+            # presenter E (v3): jump straight to "Calling <contact> in 10"
+            await self.to_phones({"cmd": "call"})
+            await self.to_dashes({"type": "event", "event": "calling"})
+            self.s.escalation = "calling"
+            await self.broadcast_state()
         elif cmd == "ok":
             self.s.checkin = False
             self.note("Worker answered: OK.")
@@ -445,6 +522,7 @@ class Hub:
         elif cmd == "break":
             await self.start_break()
         elif cmd == "ignore":
+            self.outcome("Ignored")
             self.s.status = "working"
             self.note("Alert ignored.")
             await self.broadcast_state()
