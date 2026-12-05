@@ -112,7 +112,7 @@ struct WhySheet: View {
         if pct < 4 { return "Last night \(signal.format(v)), at normal" }
         let dir = v > n ? "above" : "below"
         let bad = signal.higherIsBetter ? v < n : v > n
-        return "Last night: \(signal.format(v)), \(Int(pct.rounded()))% \(dir) your normal. " + (bad ? "That lowers today's readiness." : "That helps today's readiness.")
+        return "\(signal.format(v)), \(Int(pct.rounded()))% \(dir) normal"
     }
 }
 
@@ -199,7 +199,7 @@ struct PlanTimeline: View {
                     ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
                         let rest = b.kind == "reset" || b.kind == "cooldown" || b.kind == "rest"
                         Rectangle()
-                            .fill(b.kind == "cooldown" ? S.shade : rest ? S.shade.opacity(0.6) : Self.zoneColor(b.zone))
+                            .fill(rest ? S.shade : Self.zoneColor(b.zone))
                             .frame(width: max(rest ? 2 : 1, x(b.end) - x(b.start) - (rest ? 0 : 1.5)), height: b.kind == "cooldown" ? 26 : rest ? 16 : 26)
                             .offset(x: x(b.start), y: rest && b.kind != "cooldown" ? 5 : 0)
                     }
@@ -218,7 +218,7 @@ struct PlanTimeline: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Plan: \(blocks.filter { $0.kind != "work" }.count) breaks between \(Fmt.clock(minuteOfDay: start)) and \(Fmt.clock(minuteOfDay: end))")
+        .accessibilityLabel("Plan: \(blocks.filter { $0.kind != "work" }.count) breaks today")
     }
     static func zoneColor(_ z: String) -> Color {
         switch z { case "Extreme danger": S.crimson; case "Danger": S.ember; case "Extreme caution": S.orange; default: S.amber }
@@ -281,9 +281,9 @@ struct RecoveryChart: View {
         .chartLegend(.hidden)
         .chartYAxis { AxisMarks(position: .leading, values: [80, 110, 140, 170]) { v in
             AxisValueLabel { if let h = v.as(Int.self) { Text("\(h)").font(S.label).foregroundStyle(S.muted) } } } }
-        .chartXAxis { AxisMarks(values: .stride(by: 2)) { v in
+        .chartXAxis { AxisMarks(values: Array(stride(from: 0.0, through: ahead - 1.2, by: ahead > 16 ? 5 : 2))) { v in
             AxisValueLabel { if let m = v.as(Double.self) { Text("\(Int(m))m").font(S.label).foregroundStyle(S.muted) } } } }
         .accessibilityElement()
-        .accessibilityLabel("Recovery: heart rate \(hrs.last.map { "\(Int($0))" } ?? "unknown"), \(hrs.count) minutes into the break")
+        .accessibilityLabel("Recovery: \(hrs.count) min in, \(Int(hrs.last ?? 0)) bpm")
     }
 }

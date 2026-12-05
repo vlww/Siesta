@@ -18,7 +18,7 @@ struct ShiftView: View {
                         QuietButton(title: "I feel unwell", color: S.ember) { store.feelUnwell() }
                         PrimaryButton(title: "End shift", bg: S.surface, fg: S.bone) { store.endShift() }
                     }
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 24).id("actions")
                 } else {
                     idle.enter()
                 }

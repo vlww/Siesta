@@ -94,6 +94,8 @@ final class Store {
         crewLead = d.string(forKey: "crewLead") ?? "Sam"
         fahrenheit = d.object(forKey: "fahrenheit") as? Bool ?? true
         onboarded = d.bool(forKey: "onboarded")
+        // v3.1: only breaks on the real band teach recovery; drop values learned from the backup stream before
+        if !d.bool(forKey: "recoveryV31") { d.removeObject(forKey: "recoveryTau"); d.set(0, forKey: "recoveryBreaks"); d.set(true, forKey: "recoveryV31") }
         recoveryTau = d.object(forKey: "recoveryTau") as? Double
         recoveryBreaks = d.integer(forKey: "recoveryBreaks")
         manualHeat = d.object(forKey: "manualHeat") as? Double
@@ -334,7 +336,7 @@ final class Store {
             Task { await refresh() }
         }
         if st.shift_state == "alert" { raiseBreakNow() }
-        if st.shift_state != "alert", case .breakNow = alarm { withAnimation(S.spring) { alarm = nil } }
+        if st.shift_state != "alert", case .breakNow = alarm { cancelTimers(); withAnimation(S.spring) { alarm = nil } }
         if let mnow = st.minute, mnow != lastMinute {
             lastMinute = mnow
             if secs.isEmpty || secTimer == nil { beginSeconds(at: st) }
@@ -350,6 +352,10 @@ final class Store {
                Date().timeIntervalSince(since) > 30 {
                 startCallCountdown()
             }
+        }
+        if shot == "summary", summary == nil, model.minutes.count >= 12 {   // screenshot: the End shift summary
+            summary = ShiftSummary(model: model, start: Date().addingTimeInterval(-Double(model.minutes.count) * 60), end: .now,
+                                   alerts: st.alerts_log ?? [])
         }
         pushActivity()
     }
@@ -464,13 +470,14 @@ final class Store {
         pushActivity()
         cancelTimers()
         timers.append(Task { @MainActor [weak self] in
+            // a cancelled sleep returns at once: stop, or a stale timer escalates the next alert
             try? await Task.sleep(for: .seconds(60))
-            guard let self, case .breakNow = self.alarm else { return }
+            guard !Task.isCancelled, let self, case .breakNow = self.alarm else { return }
             withAnimation(S.spring) { self.leadNotified = true }
             self.send(["type": "escalate", "step": "lead"])
             UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
             try? await Task.sleep(for: .seconds(60))
-            guard case .breakNow = self.alarm else { return }
+            guard !Task.isCancelled, case .breakNow = self.alarm else { return }
             self.startCallCountdown()
         })
     }
@@ -488,7 +495,7 @@ final class Store {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         Task { await source.light(.cleared) }
         // learn this person's recovery time constant from the break just finished (seeded by the recorded breaks)
-        if let fit = RecoveryFit.fit(model.breakHR, priorTau: recovery?.tau ?? 3), model.breakHR.count >= 2 {
+        if bandLive, let fit = RecoveryFit.fit(model.breakHR, priorTau: recovery?.tau ?? 3), model.breakHR.count >= 2 {
             let prior = recovery
             let n = Double(prior?.breaks ?? 0)
             recoveryTau = ((prior?.tau ?? fit.tau) * n + fit.tau) / (n + 1)

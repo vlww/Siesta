@@ -129,15 +129,15 @@ struct TodayView: View {
             PlanTimeline(blocks: t.blocks, nowMinute: minuteNow)
             HStack(spacing: 14) {
                 key(PlanTimeline.zoneColor(t.plan?.zone ?? "Caution"), "Work")
-                key(S.shade.opacity(0.6), "\(t.blocks.filter { $0.kind == "reset" }.count) resets")
+                key(S.shade, "\(t.blocks.filter { $0.kind == "reset" }.count) resets", h: 7)
                 if t.blocks.contains(where: { $0.kind == "cooldown" }) {
                     key(S.shade, "\(t.blocks.filter { $0.kind == "cooldown" }.count) cool-downs")
                 }
             }
         }
     }
-    private func key(_ c: Color, _ t: String) -> some View {
-        HStack(spacing: 6) { Rectangle().fill(c).frame(width: 12, height: 8); Caption(t) }
+    private func key(_ c: Color, _ t: String, h: CGFloat = 12) -> some View {
+        HStack(spacing: 6) { Rectangle().fill(c).frame(width: 12, height: h); Caption(t) }
     }
     private var minuteNow: Int {
         let c = Calendar.current.dateComponents([.hour, .minute], from: .now); return (c.hour ?? 0) * 60 + (c.minute ?? 0)
