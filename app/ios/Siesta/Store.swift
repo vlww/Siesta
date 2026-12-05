@@ -90,6 +90,14 @@ final class Store {
     var shotAnchor: String? { shotArg.flatMap { $0.contains("@") ? String($0.split(separator: "@").last!) : nil } }
 
     init() {
+        // a server passed at launch (-server http://…) is saved, so opening from the home screen uses it too
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-server"), i + 1 < args.count {
+            let id = Bundle.main.bundleIdentifier ?? "vl.Siesta"
+            var dom = UserDefaults.standard.persistentDomain(forName: id) ?? [:]
+            dom["server"] = args[i + 1]
+            UserDefaults.standard.setPersistentDomain(dom, forName: id)
+        }
         server = d.string(forKey: "server") ?? "http://localhost:8000"
         age = d.object(forKey: "age") as? Int ?? 20
         firstHeatDay = d.object(forKey: "firstHeatDay") as? Date ?? Calendar.current.date(byAdding: .day, value: -2, to: .now)!
