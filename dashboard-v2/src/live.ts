@@ -4,6 +4,10 @@ import type { Bio, Crew, Health, Heat, Shift, ShiftEvent, Today } from "./types"
 export type Toast = { id: number; text: string; tone: "alert" | "rest" | "info"; at: number };
 export type LogItem = { at: number; text: string; tone: Toast["tone"] };
 
+/** Name of the wearer streaming from the phone, for event toasts (set from the crew list). */
+let liveName = "Live";
+export const setLiveName = (n: string | undefined) => { if (n) liveName = n; };
+
 const wsUrl = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/live?role=dashboard`;
 
 /** The live shift feed: state snapshots, beat times (no re-render) and events. */
@@ -48,7 +52,7 @@ export function useShift() {
           if (beats.current.length > 40) beats.current.splice(0, beats.current.length - 40);
         } else if (m.type === "event") {
           const ev = m as ShiftEvent;
-          const who = "You";
+          const who = liveName;
           if (ev.event === "alert") push(`${who}: Break now`, "alert");
           else if (ev.event === "break") push(`${who}: on a break`, "rest");
           else if (ev.event === "cleared") push(`${who}: cleared`, "rest");
