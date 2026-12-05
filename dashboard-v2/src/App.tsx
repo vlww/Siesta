@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useBio, useCrew, useHeat, useNextBreak, useShift, useTick, useToday } from "./live";
+import { setLiveName, useBio, useCrew, useHeat, useNextBreak, useShift, useTick, useToday } from "./live";
 import type { Toast } from "./live";
 import type { Heat, Night, Today, Wearer } from "./types";
 import { C, STATUS, clock, heatColor, heatZone, readinessColor, readinessText, type Status } from "./theme";
@@ -53,6 +53,7 @@ function Console({ st }: { st: Settings }) {
   const list = useMemo(() => cards(crew, bio, s, nb), [crew, bio, s, nb]);
   const n = counts(list);
   const me = crew?.wearers.find((w) => w.me);
+  setLiveName(me?.label);
   const sendBreak = useCallback(() => live.send({ cmd: "send_break", w: me?.w ?? 5 }), [live.send, me?.w]);
   const close = useCallback(() => setOpen(null), []);
   const sel = open ? list.find((c) => c.key === open) ?? null : null;
@@ -190,7 +191,7 @@ function ReadinessTab({ wearers, today, onOpen }: { wearers: Wearer[] | null; to
           const by = new Map(w.history.map((n) => [n.date, n]));
           return (
             <div key={w.w} className="hg-row" onClick={() => onOpen(w)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && onOpen(w)}>
-              <span className="hg-who">{w.me ? "You" : w.label}</span>
+              <span className="hg-who">{w.label}</span>
               {dates.map((d) => {
                 const n = by.get(d) ?? null;
                 return (
@@ -211,7 +212,7 @@ function ReadinessTab({ wearers, today, onOpen }: { wearers: Wearer[] | null; to
       </section>
       {tip && (
         <div className="tip" style={{ left: tip.x, top: tip.y }}>
-          <div className="tip-h"><b>{tip.w.me ? "You" : tip.w.label}</b><span>{shortDate(tip.d)}</span>
+          <div className="tip-h"><b>{tip.w.label}</b><span>{shortDate(tip.d)}</span>
             {tip.n?.score != null && <b style={{ color: readinessText(tip.n.score) }}>{tip.n.score}</b>}</div>
           {tip.n?.signals ? (
             <div className="tip-sig">

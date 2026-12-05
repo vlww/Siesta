@@ -33,7 +33,7 @@ export function cards(crew: Crew | null, bio: Bio | null, shift: Shift | null, n
   const me = ws.find((w) => w.me) ?? null;
   const byW = new Map((bio?.wearers ?? []).map((b) => [b.w, b]));
   const live: Card = {
-    key: "you", w: me?.w ?? null, label: "You", live: true, status: liveStatus(shift, nb), cleared: isCleared(shift),
+    key: "you", w: me?.w ?? null, label: me?.label ?? "Live", live: true, status: liveStatus(shift, nb), cleared: isCleared(shift),
     score: me?.score ?? null, sick: me?.sick ?? false, wearer: me, bio: me ? byW.get(me.w) ?? null : null,
   };
   const others: Card[] = ws.filter((w) => !w.me).map((w) => ({
