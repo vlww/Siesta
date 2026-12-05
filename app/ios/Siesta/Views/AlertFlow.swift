@@ -127,7 +127,7 @@ struct CallingView: View {
     let placed: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Caption(placed ? "Automated call placed" : message.isEmpty ? "Dialing" : "Simulated call · Twilio not configured", color: S.muted)
+            Caption(placed ? "Automated call placed" : message.isEmpty ? "Dialing" : "Not a real call · Twilio not set up", color: S.muted)
             Text("Calling \(store.contact)").font(S.num(46, relativeTo: .largeTitle)).foregroundStyle(S.bone)
             if !message.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {

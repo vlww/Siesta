@@ -23,7 +23,12 @@ struct HistoryView: View {
             .background(S.bg)
             .navigationDestination(item: $open) { ShiftReplay(shift: $0) }
         }
-        .onAppear { if store.shot == "replay", open == nil { open = store.history.first(where: { $0.breaks > 0 }) ?? store.history.first } }
+        .onAppear(perform: openForShot)
+        .onChange(of: store.history.count) { openForShot() }
+    }
+
+    private func openForShot() {
+        if store.shot == "pastshift", open == nil { open = store.history.first(where: { $0.breaks > 0 }) ?? store.history.first }
     }
 
     private var alerts: some View {
@@ -58,9 +63,9 @@ struct ShiftCard: View {
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(S.muted)
             }
             ShiftStripes(stripes: shift.stripes, minCols: 1).frame(height: 44)
-            HStack(spacing: 24) {
+            HStack(spacing: 16) {
                 stat("\(shift.minutes)", "min")
-                stat(String(format: "%.1f", shift.peak_strain), "peak strain", S.strain(shift.peak_strain))
+                stat(String(format: "%.1f", shift.peak_strain), "peak", S.strain(shift.peak_strain))
                 stat("\(shift.breaks)", shift.breaks == 1 ? "break" : "breaks", shift.breaks > 0 ? S.shade : S.bone)
                 if !shift.alerts.isEmpty { stat("\(shift.alerts.count)", shift.alerts.count == 1 ? "alert" : "alerts", S.orange) }
             }
@@ -70,7 +75,7 @@ struct ShiftCard: View {
         .accessibilityElement(children: .combine)
     }
     private func stat(_ v: String, _ l: String, _ c: Color = S.bone) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(S.num(24)).foregroundStyle(c); Caption(l) }
+        HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(S.num(24)).foregroundStyle(c); Caption(l).fixedSize() }
     }
 }
 
@@ -114,7 +119,7 @@ struct ShiftReplay: View {
                 }
                 StrainMap(minutes: m.minutes, core: m.core, hr: m.hr, limit: store.hrLimit, fmt: store.temp).frame(height: 230)
                 Thermometer(core: m.coreNow, cone: [], fmt: store.temp).frame(height: 150)
-                Caption("Recorded on a stationary bike. Core temp and strain are estimates from heart rate.")
+                Caption("From an indoor cycling session. Core temp and strain are estimates from heart rate.")
             }
             .padding(20)
         }

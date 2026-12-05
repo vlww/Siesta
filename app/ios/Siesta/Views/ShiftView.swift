@@ -44,7 +44,7 @@ struct ShiftView: View {
         if store.offWrist { Chip(text: "Off wrist", color: S.orange) }
         else if store.isStale { Chip(text: "Reconnecting", color: S.orange) }
         else if !store.online { Chip(text: "Offline", color: S.muted) }
-        else if store.onShift { Chip(text: replay ? "Replay band" : "Band on", color: S.shade) }
+        else if store.onShift { Chip(text: replay ? "Sample shift" : "Band on", color: S.shade) }
         else if store.band.paired || store.band.connected { Chip(text: "Band ready", color: S.shade) }
         else { Chip(text: "Band not paired", color: S.muted) }
     }
@@ -107,7 +107,7 @@ struct ShiftView: View {
                 ShiftStripes(stripes: m.stripes).frame(height: 34)
             }
             if store.shift?.rate ?? 1 > 1 || !store.band.available {
-                Caption("Replay of a recorded ride\(store.shift.map { $0.rate > 1 ? " at \(Int($0.rate))x" : "" } ?? ""). Core temp and strain are estimates from heart rate.")
+                Caption("Sample shift from an earlier indoor cycling session\(store.shift.map { $0.rate > 1 ? ", \(Int($0.rate))x speed" : "" } ?? ""). Core temp and strain are estimates from heart rate.")
             }
         }
     }

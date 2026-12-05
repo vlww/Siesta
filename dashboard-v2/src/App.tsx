@@ -25,6 +25,7 @@ function statusOf(s: Shift | null): Status {
   return s.shift_state === "alert" ? "Alert" : s.shift_state === "break" ? "Break"
     : s.shift_state === "off" ? "Off" : "Working";
 }
+const clearedNow = (s: Shift | null) => !!s && s.shift_state === "cleared" && s.stripes.length > 0 && s.stripes[s.stripes.length - 1].rest;
 const statusColor: Record<Status, string> = { Alert: C.ember, Break: C.shade, Working: C.bone, Off: C.muted };
 
 /** Presenter keys: no on-screen hint. */
@@ -39,7 +40,7 @@ function usePresenterKeys(send: (m: object) => void) {
       else if (k === "c") send({ cmd: "resume" });
       else if (k === "e") send({ cmd: "call" });          // straight to "Calling Maria in 10…"
       else if (k === "f") send({ cmd: "checkin" });       // phone-drop "Are you OK?"
-      else if (k === "p") send({ cmd: "pair" });          // pairing demo on the phone
+      else if (k === "p") send({ cmd: "pair" });          // pairing walkthrough on the phone
       else if (k === "0") send({ cmd: "reset" });
     };
     window.addEventListener("keydown", on);
@@ -127,11 +128,11 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
         <div key={`${w.w}-${status}`} className={`row live ${status === "Alert" ? "row-alert" : ""} selected`}>
           <div className="row-top">
             <span className="row-name">{w.label}</span>
-            <span className="row-status" style={{ color: statusColor[status] }}>{status}</span>
+            <span className="row-status" style={{ color: clearedNow(shift) ? C.shade : statusColor[status] }}>{clearedNow(shift) ? "Cleared" : status}</span>
           </div>
           <div className="row-mid">
             <span className="row-next">
-              {status === "Alert" ? "Break now" : status === "Break" ? (shift?.cleared_in_min ? `Cleared in ~${Math.ceil(shift.cleared_in_min)} min` : "Resting")
+              {clearedNow(shift) ? "Back to work when ready" : status === "Alert" ? "Break now" : status === "Break" ? (shift?.cleared_in_min ? `Cleared in ~${Math.ceil(shift.cleared_in_min)} min` : "Resting")
                 : nb != null ? `Next break ${Math.ceil(nb)} min` : ""}
             </span>
             <BandIcons shift={shift} />
@@ -296,7 +297,7 @@ function Stat({ label, value, unit, onInfo }: { label: string; value: string; un
 
 type Today = { hours: HourHeat[]; heat: { now: number; label?: string } };
 
-/** Prototype plan rule (same as models/readiness.py): low readiness acts like a hotter day. */
+/** Prototype plan rule (same as readiness.py): low readiness acts like a hotter day. */
 function planFor(peak: number, score: number | null, sick: boolean) {
   const eff = peak + Math.max(0, 75 - (score ?? 75)) * 0.3;
   if (sick || eff >= 125) return { zone: "Extreme danger", work: null as number | null, rest: null as number | null };

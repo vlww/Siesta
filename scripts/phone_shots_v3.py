@@ -5,8 +5,8 @@ import asyncio, json, subprocess, sys, time
 import websockets
 
 OUT = "screenshots/v3"
-UDID = subprocess.run("xcrun simctl list devices booted | grep -o '[0-9A-F-]\\{36\\}' | head -1",
-                      shell=True, capture_output=True, text=True).stdout.strip()
+import os
+UDID = os.environ.get("SIM_UDID") or subprocess.run("xcrun simctl list devices booted | grep -o '[0-9A-F-]\\{36\\}' | head -1", shell=True, capture_output=True, text=True).stdout.strip()
 ONLY = set(sys.argv[1:])
 
 

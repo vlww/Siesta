@@ -145,12 +145,14 @@ struct WelcomeView: View {
             TimelineView(.animation(paused: reduce)) { ctx in
                 let t = Float(ctx.date.timeIntervalSince(start))
                 horizon
+                    .padding(.horizontal, -16).padding(.bottom, -8)     // draw past the edges so the wobble never shows a seam
                     .visualEffect { c, proxy in
                         c.distortionEffect(ShaderLibrary.heatShimmer(.float(t), .float2(proxy.size), .float(reduce ? 0 : 7)),
                                            maxSampleOffset: CGSize(width: 12, height: 4))
                     }
             }
             .frame(maxHeight: .infinity)
+            .clipped()
             VStack(alignment: .leading, spacing: 14) {
                 Logo(height: 44)
                 Text("The weather app says how hot it is. Siesta says how much heat you can take today.")
@@ -236,7 +238,7 @@ struct PairView: View {
             .frame(maxWidth: .infinity).frame(height: 260)
             Spacer()
             if !b.available {
-                Caption("Demo pairing: this build has no Sensor Bio SDK, so the band is simulated and shifts play a recorded ride.")
+                Caption("This build has no Sensor Bio SDK: pairing is a walkthrough with a stand-in band, and shifts use a sample session.")
             }
             if b.paired {
                 PrimaryButton(title: "Continue", action: finish)

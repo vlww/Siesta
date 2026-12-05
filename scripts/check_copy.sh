@@ -24,13 +24,13 @@ scan "dashboard-v2/dist" $built
 src=$(find dashboard-v2/src dashboard-v2/index.html -type f ! -path '*/presenter/*' 2>/dev/null)
 scan "dashboard-v2/src" $src
 
-# 3. phone app: every string literal in the SwiftUI app
+# 3. phone app + widgets / Live Activity: every string literal
 if [ -d app/ios/Siesta ]; then
   tmp=$(mktemp -d)
-  for f in $(find app/ios/Siesta -name '*.swift'); do
+  for f in $(find app/ios/Siesta app/ios/SiestaWidgets -name '*.swift'); do
     grep -oE '"([^"\\]|\\.)*"' "$f" | sed "s|^|$(basename "$f"): |" >> "$tmp/strings.txt"
   done
-  find app/ios/Siesta -name '*.plist' -o -name '*.strings' | xargs cat >> "$tmp/strings.txt" 2>/dev/null
+  find app/ios/Siesta app/ios/SiestaWidgets -name '*.plist' -o -name '*.strings' | xargs cat >> "$tmp/strings.txt" 2>/dev/null
   scan "app/ios string literals" "$tmp/strings.txt"
   rm -rf "$tmp"
 fi
