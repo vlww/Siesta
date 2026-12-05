@@ -2,157 +2,217 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(Store.self) private var store
-    @State private var showWhy = false
+    @State private var why: Signal?
+    @State private var picked: String?
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                HStack { Logo(height: 26); Spacer(); BandPill() }
-                if !store.loaded {
-                    Loading()
-                } else if let me = store.me, let score = me.score {
-                    readiness(me, score)
-                    heatNow
-                    plan(me)
-                    PrimaryButton(title: store.shift.map { $0.shift_state != "off" } == true ? "Back to shift" : "Start shift") {
-                        store.startShift()
-                    }
-                } else if store.me != nil {
-                    firstDay
+            VStack(alignment: .leading, spacing: 26) {
+                header
+                if let t = store.today {
+                    hero(t).enter()
+                    if t.score != nil { chips(t).enter(0.05).id("why") }
+                    heat(t).enter(0.1).id("heat")
+                    if !t.blocks.isEmpty { plan(t).enter(0.12).id("plan") }
+                    acclim(t).enter(0.14).id("acclim")
+                    if let s = t.score { risk(t, s).enter(0.16).id("risk") }
+                    Caption("Readiness shift and work/rest splits are prototype rules, not an official standard.")
+                        .padding(.bottom, 20)
                 } else {
-                    Offline()
+                    loading
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 32)
+            .padding(.horizontal, 20)
         }
+        .scrollIndicators(.hidden)
         .refreshable { await store.refresh() }
+        .onChange(of: store.today != nil) { _, ok in
+            guard ok, let a = store.shotAnchor else { return }
+            Task { try? await Task.sleep(for: .seconds(0.6)); proxy.scrollTo(a, anchor: .top) }
+        }
+        }
+        .sheet(item: $why) { sig in
+            WhySheet(signal: sig, history: store.today?.history ?? [], normal: sig.value(store.today?.normal))
+        }
+        .onAppear { if store.shot == "why", why == nil { why = .sleep } }
     }
 
-    private func readiness(_ me: Me, _ score: Int) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label14("Heat readiness")
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                Text("\(score)").font(S.display(120)).foregroundStyle(S.readiness(Double(score))).monospacedDigit()
-                Text(me.sick ? "Low" : (me.band ?? "")).font(S.display(48)).foregroundStyle(S.bone)
+    private var header: some View {
+        HStack {
+            Logo(height: 28)
+            Spacer()
+            if let t = store.today {
+                Chip(text: "\(Int(t.heat.now.rounded()))° heat index", color: S.heat(t.heat.now))
             }
-            .frame(height: 112)
-            ReadinessScale(score: score)
-            Button { withAnimation(.easeOut(duration: 0.2)) { showWhy.toggle() } } label: {
-                HStack(spacing: 6) {
-                    Text("Why").font(.system(size: 18, weight: .semibold))
-                    Image(systemName: showWhy ? "chevron.up" : "chevron.down").font(.system(size: 14, weight: .semibold))
+        }
+        .padding(.top, 8)
+    }
+
+    // MARK: hero: the dial
+    private func hero(_ t: Today) -> some View {
+        VStack(spacing: 14) {
+            if let s = t.score {
+                ReadinessDial(score: s, size: 210)
+                Text(t.sick ? "Sick day" : S.word(s)).font(S.num(34, relativeTo: .title)).foregroundStyle(S.readinessText(Double(s)))
+                Text(headline(t, s)).font(S.body).foregroundStyle(S.muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                BaselineDial(nights: t.nights, needed: t.nights_needed)
+                Text("Building your baseline").font(S.num(30, relativeTo: .title)).foregroundStyle(S.bone)
+                Text("\(t.nights_needed) night\(t.nights_needed == 1 ? "" : "s") left. Wear the band to sleep; until then, follow the standard plan below.")
+                    .font(S.body).foregroundStyle(S.muted).multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func headline(_ t: Today, _ s: Int) -> String {
+        if t.sick { return "Your signals look like you're getting sick. Light duty in the shade only." }
+        guard let p = t.plan else { return "" }
+        if p.light_duty_only { return "Light duty in the shade only today." }
+        if let w = p.work_min, let r = p.rest_min { return "Work \(w) min, rest \(r) min in the shade." }
+        return ""
+    }
+
+    // MARK: why
+    private func chips(_ t: Today) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Why")
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(Signal.allCases) { sig in
+                    let d = t.drivers.first { $0.name == sig.rawValue }
+                    Button {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        why = sig
+                    } label: {
+                        WhyChip(signal: sig, value: d?.value ?? sig.value(t.history.last?.signals), normal: d?.normal ?? sig.value(t.normal),
+                                worse: d?.worse ?? false)
+                    }
+                    .buttonStyle(PressStyle())
                 }
-                .foregroundStyle(S.muted)
             }
-            .buttonStyle(.plain)
-            if showWhy {
-                VStack(spacing: 0) {
-                    ForEach(Array(why(me).enumerated()), id: \.offset) { _, d in
-                        HStack {
-                            Text(d.name).font(S.body).foregroundStyle(S.bone)
-                            Spacer()
-                            Text(fmt(d.value, d.unit)).font(S.body).foregroundStyle(d.worse ? S.orange : S.bone)
-                            Text("normal \(fmt(d.normal, d.unit))").font(S.small).foregroundStyle(S.muted).frame(width: 128, alignment: .trailing)
-                        }
-                        .padding(.vertical, 10)
-                        .overlay(alignment: .top) { Rectangle().fill(S.rule).frame(height: 1) }
+            Caption("Last night against your own normal. Tap for 14 nights.")
+        }
+    }
+
+    // MARK: heat
+    private func heat(_ t: Today) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle("Today's heat")
+                Spacer()
+                Text("\(Int((t.hours.map(\.hi).max() ?? t.heat.now).rounded()))°").font(S.num(28)).foregroundStyle(S.heat(t.hours.map(\.hi).max() ?? t.heat.now))
+                Caption("peak")
+            }
+            HeatCurve(hours: t.hours, dangerFrom: t.danger_from.you).frame(height: 170)
+            Text(heatLine(t)).font(S.body).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
+            if let l = t.heat.label { Caption(l) }
+        }
+    }
+
+    private func heatLine(_ t: Today) -> String {
+        if let you = t.danger_from.you {
+            let gap = (t.danger_from.heat ?? you) - you
+            return gap > 0 ? "For you, danger starts at \(Fmt.hour(you)), \(gap) hour\(gap == 1 ? "" : "s") before the forecast says." : "Danger from \(Fmt.hour(you))."
+        }
+        if let ex = t.extreme_from.you { return "Extreme caution from \(Fmt.hour(ex)) for you." }
+        return "No danger window today."
+    }
+
+    // MARK: plan
+    private func plan(_ t: Today) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionTitle("Your plan")
+                Spacer()
+                if let p = t.plan, let w = p.work_min, let r = p.rest_min {
+                    Text("\(w)/\(r)").font(S.num(28)).foregroundStyle(PlanTimeline.zoneColor(p.zone))
+                    Caption("min")
+                }
+            }
+            PlanTimeline(blocks: t.blocks, nowMinute: minuteNow)
+            HStack(spacing: 14) {
+                key(PlanTimeline.zoneColor(t.plan?.zone ?? "Caution"), "Work")
+                key(S.shade, "Shade break")
+            }
+        }
+    }
+    private func key(_ c: Color, _ t: String) -> some View {
+        HStack(spacing: 6) { Rectangle().fill(c).frame(width: 12, height: 8); Caption(t) }
+    }
+    private var minuteNow: Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: .now); return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    // MARK: acclimatization + nights
+    private func acclim(_ t: Today) -> some View {
+        let day = store.acclimatizationDay
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 18) {
+                AcclimArc(day: day)
+                VStack(alignment: .leading, spacing: 6) {
+                    if day <= 7 {
+                        Text("First week: highest risk").font(S.text(15, .semibold)).foregroundStyle(S.orange)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(S.orange.opacity(0.6), lineWidth: 1))
+                        Text("Most heat deaths at work happen in the first week, before the body adapts.")
+                            .font(S.label).foregroundStyle(S.muted).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(day >= 14 ? "Acclimatized" : "Adapting").font(S.text(15, .semibold)).foregroundStyle(S.shade)
+                        Caption("Keep working in the heat to keep it.")
                     }
                 }
             }
-        }
-    }
-
-    private func why(_ me: Me) -> [Driver] {
-        Array((me.drivers.filter(\.worse) + me.drivers.filter { !$0.worse }).prefix(3))
-    }
-
-    private func fmt(_ v: Double?, _ unit: String) -> String {
-        guard let v else { return "–" }
-        if unit == "min" { return "\(Int(v) / 60)h \(Int(v) % 60)m" }
-        return unit == "/min" ? String(format: "%.1f", v) : "\(Int(v.rounded())) \(unit)"
-    }
-
-    private var heatNow: some View {
-        HStack(alignment: .bottom, spacing: 40) {
-            VStack(alignment: .leading, spacing: 2) {
-                Label14("Heat index now")
-                Text(store.heat.map { "\(Int($0.heat_index_f.rounded()))°" } ?? "–").font(S.display(48)).foregroundStyle(S.amber)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Label14("Peak today")
-                Text(store.heat?.peak_f.map { "\(Int($0.rounded()))°" } ?? "–").font(S.display(48)).foregroundStyle(S.bone)
-            }
-            Spacer()
-        }
-    }
-
-    @ViewBuilder private func plan(_ me: Me) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label14("Today's plan")
-            if let p = me.plan, let w = p.work_min, let r = p.rest_min {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(w) min").font(S.display(24)).foregroundStyle(S.orange)
-                    Text("work").font(S.body).foregroundStyle(S.muted)
-                    Text("\(r) min").font(S.display(24)).foregroundStyle(S.shade).padding(.leading, 12)
-                    Text("rest").font(S.body).foregroundStyle(S.muted)
+            if t.history.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Caption("Readiness, last \(min(14, t.history.count)) nights")
+                    NightStrip(nights: t.history)
                 }
-                PlanTimeline(work: w, rest: r, start: Date())
-            } else if me.plan?.light_duty_only == true {
-                Text("Light duty only").font(S.display(24)).foregroundStyle(S.ember)
-            } else {
-                Text("No limits today").font(S.display(24)).foregroundStyle(S.shade)
             }
         }
     }
 
-    private var firstDay: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label14("Heat readiness")
-            Text("First day").font(S.display(48)).foregroundStyle(S.bone)
-            Text("Wear your band tonight.").font(S.body).foregroundStyle(S.muted)
+    // MARK: risk map
+    private func risk(_ t: Today, _ s: Int) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionTitle("Risk map")
+            RiskMap(hi: t.heat.now, score: s, yesterday: t.history.dropLast().last?.score, picked: $picked)
+                .frame(height: 220)
+            Text(picked ?? "Tap a zone to see its rule. Faded dot: yesterday.")
+                .font(S.body).foregroundStyle(picked == nil ? S.muted : S.bone)
+                .contentTransition(.opacity)
         }
+    }
+
+    private var loading: some View {
+        VStack(spacing: 14) {
+            BaselineDial(nights: 0, needed: 3).redacted(reason: .placeholder)
+            Caption(store.online ? "Loading today" : "Can't reach Siesta at \(store.server). Pull to retry.")
+        }
+        .frame(maxWidth: .infinity).padding(.top, 60)
     }
 }
 
-struct Loading: View {
+/// First days: the dial shows nights collected instead of a score.
+struct BaselineDial: View {
+    let nights: Int
+    let needed: Int
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label14("Heat readiness")
-            Rectangle().fill(S.surface).frame(width: 160, height: 112)
-            Rectangle().fill(S.surface).frame(height: 8)
+        let total = max(1, nights + needed)
+        ZStack {
+            ForEach(0..<total, id: \.self) { i in
+                Circle().trim(from: Double(i) / Double(total) + 0.01, to: Double(i + 1) / Double(total) - 0.01)
+                    .stroke(i < nights ? S.shade : S.rule, style: StrokeStyle(lineWidth: 12, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+            VStack(spacing: -6) {
+                Text("\(nights)").font(S.num(80)).foregroundStyle(S.bone)
+                Caption("of \(total) nights")
+            }
         }
-    }
-}
-
-struct Offline: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("No connection").font(S.display(48)).foregroundStyle(S.bone)
-            Text("Check Wi-Fi, then pull to refresh.").font(S.body).foregroundStyle(S.muted)
-        }
-    }
-}
-
-/// Band status: connected / off wrist / battery. One short word, color carries meaning.
-struct BandPill: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        let (text, color) = state
-        HStack(spacing: 8) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(text).font(.system(size: 15, weight: .medium)).foregroundStyle(S.bone)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .overlay(Capsule().stroke(S.rule, lineWidth: 1))
-    }
-    private var state: (String, Color) {
-        if !store.online { return ("Offline", S.ember) }
-        let b = store.shift?.band
-        if store.isStale { return ("No signal", S.amber) }
-        if b?.worn == false { return ("Off wrist", S.amber) }
-        if let bat = b?.battery, bat < 20 { return ("Battery \(bat)%", S.amber) }
-        if b?.connected == true { return ("Band on", S.shade) }
-        return ("No band", S.muted)
+        .frame(width: 200, height: 200)
+        .accessibilityElement()
+        .accessibilityLabel("Baseline: \(nights) of \(total) nights collected")
     }
 }
