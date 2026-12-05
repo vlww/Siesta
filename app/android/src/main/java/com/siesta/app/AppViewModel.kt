@@ -145,8 +145,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun onServer(m: JSONObject) {
         when {
             m.optString("cmd") == "alert" -> {
-                val l = live
-                overlay = Overlay.Alert(m.optString("reason"), l.core, l.hr, l.psi)
+                // the alert carries the readings of the minute that fired it (state for that minute follows)
+                fun d(k: String) = if (m.has(k) && !m.isNull(k)) m.optDouble(k) else null
+                overlay = Overlay.Alert(m.optString("reason"), d("core_est") ?: live.core, d("hr") ?: live.hr, d("psi") ?: live.psi)
                 vibrate()
                 viewModelScope.launch { band?.signalAlert() }
             }
