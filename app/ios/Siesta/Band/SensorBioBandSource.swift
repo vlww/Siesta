@@ -19,10 +19,10 @@ final class SensorBioBandSource: BandSource {
             switch st {
             case .scanning(let devices)?:
                 status.pairing = devices.isEmpty ? "Looking for your band" : "Tap your band"
-                status.devices = devices.map { ($0.id, $0.name) }
+                status.found = devices.map { FoundBand(id: $0.id, name: $0.name, signal: 3) }
             case .connecting?: status.pairing = "Connecting"
             case .awaitingConfirmation?: status.pairing = "Press the button on your band"
-            case .paired?: status.pairing = nil; status.devices = []; sensorBio.endPairing()
+            case .paired?: status.pairing = nil; status.found = []; status.paired = true; sensorBio.endPairing()
             case .failed?: status.pairing = "Couldn't reach the band"
             case nil: status.pairing = nil
             }
@@ -81,7 +81,7 @@ final class SensorBioBandSource: BandSource {
 }
 #else
 /// Built without the SensorBioSDK package: the band isn't available, the server stream drives the app.
-final class SensorBioBandSource: ServerFeedBandSource {
+final class SensorBioBandSource: ReplayBandSource {
     static let isAvailable = false
 }
 #endif

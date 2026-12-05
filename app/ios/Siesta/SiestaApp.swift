@@ -1,75 +1,132 @@
 import SwiftUI
 import CoreMotion
+import UserNotifications
 
 @main
 struct SiestaApp: App {
     @State private var store = Store()
     var body: some Scene {
         WindowGroup {
-            RootView().environment(store).preferredColorScheme(.dark)
+            RootView()
+                .environment(store)
+                .preferredColorScheme(.dark)
+                .tint(S.bone)
         }
     }
 }
 
 struct RootView: View {
     @Environment(Store.self) private var store
-    @State private var detector = CollapseDetector()
+    @State private var collapse = CollapseDetector()
 
     var body: some View {
-        @Bindable var s = store
+        @Bindable var store = store
         ZStack {
             S.bg.ignoresSafeArea()
-            TabView(selection: $s.tab) {
-                TodayView().screen().tag(Tab.today).tabItem { Label("Today", systemImage: "sun.max") }
-                ShiftView().screen().tag(Tab.shift).tabItem { Label("Shift", systemImage: "waveform.path.ecg") }
-                MeView().screen().tag(Tab.me).tabItem { Label("Me", systemImage: "person") }
+            if !store.onboarded {
+                OnboardingView().transition(.opacity)
+            } else {
+                VStack(spacing: 0) {
+                    Group {
+                        switch store.tab {
+                        case .today: TodayView()
+                        case .shift: ShiftView()
+                        case .history: HistoryView()
+                        case .me: MeView()
+                        }
+                    }
+                    .frame(maxHeight: .infinity)
+                    TabBar()
+                }
+                .transition(.opacity)
             }
-            .tint(S.bone)
+            if store.onboarded {
+                GeometryReader { g in S.bg.frame(height: g.safeAreaInsets.top).ignoresSafeArea(edges: .top) }
+                    .allowsHitTesting(false)
+            }
+            if store.onboarded && (store.isBreak || store.justCleared) && store.alarm == nil {
+                BreakView().transition(.move(edge: .bottom)).zIndex(1)
+            }
             if let a = store.alarm {
-                AlarmView(alarm: a).transition(.opacity.combined(with: .scale(scale: 1.02)))
+                AlarmView(alarm: a).transition(.opacity.combined(with: .scale(scale: 1.04))).zIndex(2)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: store.alarm)
+        .animation(S.spring, value: store.alarm)
+        .animation(S.spring, value: store.isBreak || store.justCleared)
+        .animation(S.spring, value: store.onboarded)
+        .fullScreenCover(isPresented: $store.pairingDemo) { PairView(done: { store.pairingDemo = false }).environment(store) }
         .task {
             store.connect()
             await store.refresh()
-            detector.start { store.startCheckin() }
+            if store.onboarded && store.shot == nil { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .timeSensitive]) }
+        }
+        .onAppear {
+            collapse.onCollapse = { [weak store] in if store?.onShift == true { store?.startAreYouOK() } }
+            collapse.start()
+            if store.shot == "me" { store.tab = .me }
+            if store.shot == "history" || store.shot == "replay" { store.tab = .history }
+            if ["shift", "stale", "offwrist"].contains(store.shot ?? "") { store.tab = .shift }
         }
     }
 }
 
-/// Phone-drop check: an impact over ~3 g, then ~5 s with almost no movement.
-final class CollapseDetector {
-    private let motion = CMMotionManager()
-    private var impactAt: Date?
-    private var stillSince: Date?
+struct TabBar: View {
+    @Environment(Store.self) private var store
+    private let items: [(Tab, String, String)] = [(.today, "Today", "sun.max.fill"), (.shift, "Shift", "waveform.path.ecg"),
+                                                   (.history, "History", "clock.arrow.circlepath"), (.me, "Me", "person.fill")]
+    var body: some View {
+        VStack(spacing: 0) {
+            Rule()
+            HStack {
+                ForEach(items, id: \.0) { t, name, icon in
+                    Button {
+                        UISelectionFeedbackGenerator().selectionChanged()
+                        withAnimation(S.spring) { store.tab = t }
+                    } label: {
+                        VStack(spacing: 3) {
+                            ZStack(alignment: .topTrailing) {
+                                Image(systemName: icon).font(.system(size: 20, weight: .semibold))
+                                if t == .shift && store.onShift {
+                                    Circle().fill(S.ember).frame(width: 7, height: 7).offset(x: 5, y: -2)
+                                }
+                            }
+                            Text(name).font(S.text(13, .medium, relativeTo: .caption))
+                        }
+                        .foregroundStyle(store.tab == t ? S.bone : S.muted.opacity(0.7))
+                        .frame(maxWidth: .infinity).padding(.top, 9).padding(.bottom, 2)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(store.tab == t ? .isSelected : [])
+                }
+            }
+        }
+        .background(S.bg)
+    }
+}
 
-    func start(onCollapse: @escaping () -> Void) {
-        guard motion.isAccelerometerAvailable else { return }
+/// Phone dropped or fell with the worker: an impact over ~3 g, then about 5 s with almost no movement.
+@Observable
+final class CollapseDetector {
+    @ObservationIgnored private let motion = CMMotionManager()
+    @ObservationIgnored private var impactAt: Date?
+    @ObservationIgnored private var still: [Double] = []
+    @ObservationIgnored var onCollapse: (() -> Void)?
+
+    func start() {
+        guard motion.isAccelerometerAvailable, !motion.isAccelerometerActive else { return }
         motion.accelerometerUpdateInterval = 1.0 / 50
         motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
             guard let self, let a = data?.acceleration else { return }
             let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
-            let now = Date()
-            if g > 3 { impactAt = now; stillSince = nil; return }
-            guard let hit = impactAt else { return }
-            if abs(g - 1) < 0.08 {
-                if stillSince == nil { stillSince = now }
-                if now.timeIntervalSince(stillSince!) >= 5 { impactAt = nil; stillSince = nil; onCollapse() }
-            } else if now.timeIntervalSince(hit) > 1.5 {
-                stillSince = nil
-                if now.timeIntervalSince(hit) > 15 { impactAt = nil }
+            if g > 3.0 { self.impactAt = .now; self.still = []; return }
+            guard let t = self.impactAt else { return }
+            self.still.append(abs(g - 1))
+            if self.still.suffix(25).contains(where: { $0 > 0.15 }) && Date().timeIntervalSince(t) > 1 { self.impactAt = nil; return }
+            if Date().timeIntervalSince(t) > 5 {
+                self.impactAt = nil
+                self.onCollapse?()
             }
         }
-    }
-}
-
-extension View {
-    /// Brand background behind every tab, and a flat tab bar on the surface color.
-    func screen() -> some View {
-        self.frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(S.bg.ignoresSafeArea())
-            .toolbarBackground(S.surface, for: .tabBar)
-            .toolbarBackground(.visible, for: .tabBar)
     }
 }
