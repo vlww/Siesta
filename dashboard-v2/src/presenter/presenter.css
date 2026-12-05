@@ -1,0 +1,14 @@
+body { overflow: auto; }
+.pres { padding: 24px; display: flex; flex-direction: column; gap: 14px; max-width: 520px; margin: 0 auto; }
+.pres-read { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.pres-read div { display: flex; flex-direction: column; } .pres-read .label { font-size: 14px; }
+.pres-read b { font: 800 28px/1.1 var(--display); }
+.pbtn { background: var(--surface); border: 1px solid var(--rule); padding: 20px; font-size: 20px; text-align: left; }
+.pbtn:active { background: var(--brand); }
+.pres-speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pres-speeds .pbtn { text-align: center; padding: 20px 4px; }
+.pres-link { color: var(--muted); font-size: 18px; margin-top: 12px; }
+.compare { height: 100vh; padding: 64px 32px; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
+.cmp-title { font: 800 64px/1 var(--display); }
+.cmp-row { display: flex; flex-direction: column; gap: 12px; }
+.cmp-label { font-size: 32px; font-weight: 600; }
