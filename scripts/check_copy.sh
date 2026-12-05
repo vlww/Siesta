@@ -10,7 +10,7 @@ scan() {   # scan <label> <files...>: whole-word, case-insensitive
   local label=$1; shift
   [ $# -eq 0 ] && { echo "check_copy: no files for $label"; fail=1; return; }
   local hits
-  hits=$(grep -noiE "\\b($WORDS)\\b" "$@" 2>/dev/null)
+  hits=$(grep -niE "\\b($WORDS)\\b" "$@" 2>/dev/null)
   if [ -n "$hits" ]; then echo "FORBIDDEN in $label:"; echo "$hits" | head -40; fail=1
   else echo "ok  $label ($# files)"; fi
 }

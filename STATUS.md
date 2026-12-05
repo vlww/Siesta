@@ -1,6 +1,118 @@
 # Siesta: status
 
-_Last updated: Fri Dec 4, 2026 (evening). Submissions due Sun Dec 6, 4:00 pm; demos 6:00 pm._
+_Last updated: Sat Dec 5, 2026. Submissions due Sun Dec 6, 4:00 pm; demos 6:00 pm._
+
+## v2 (PRODUCT_SPEC.md): product front ends
+PRODUCT_SPEC.md overrides CLAUDE.md where they conflict. The backend, models and tests were kept and extended.
+New front ends: **`dashboard-v2/`** (crew console, Vite + React + TypeScript + d3-scale/d3-shape) and
+**`app/ios/`** (SwiftUI iPhone app for the iPhone 14). The v1 dashboard is still at `/v1`; the v1 Android app in
+`app/android/` is kept but no longer the demo app.
+
+### Decisions (v2)
+- **iPhone app in SwiftUI** (`app/ios/Siesta.xcodeproj`, iOS 18+, iPhone only). Xcode 16.4 + the iOS 18.6 simulator
+  runtime are now installed. The project file is hand-written (XcodeGen install was blocked) and uses a
+  file-system-synchronized group, so new `.swift` files in `app/ios/Siesta/` are picked up automatically.
+- **Band behind `BandSource`.** `SensorBioBandSource` uses the real SDK API (checked against the SDK's
+  `SDK_INTERFACE.md` v7.0.0: `SB_SDK.sdkCredentials`, `registerUser(userId:)`, `beginPairing/selectDevice/endPairing`,
+  `hr`/`hrv`/`rr`/`bbi` subjects, `hapticMotor(pulse:intensity:for:)`, `userLED(red:green:blue:blink:for:)`). It is
+  compiled only when the `SensorBioSDK` package is linked (`#if canImport(SensorBioSDK)`). Without it the app uses
+  `ServerFeedBandSource`: the server's shift stream drives the screens. v2 has no phone-side replay: per the spec,
+  replay is server config only.
+- **`LIVE_SOURCE=band|replay`** in `.env` (server only). With `replay`, phone "Start shift" or presenter `R` plays
+  `rides_minute.json["S2"]` at the chosen speed, plus real beat times from `data/shift_beats.json` streamed as
+  `{"type":"beat"}` at real time. During a break the replay uses the real ride-3 recovery (155→132→110→99), and
+  beats there are spaced at the current heart rate, because the beat file doesn't cover a break.
+- **`HEAT_SOURCE=nws|july`.** The default is `july` when `LIVE_SOURCE=replay` and NWS otherwise. July gives 104 °F now and
+  a typical Austin July hourly curve for the 8-hour outlook. The (i) sheet on the console's heat index shows the source label.
+- **Next break (backend, `backend/live.py`).**
+  - `planned` = work block (from `/api/me` work plan, 25 min at 104 °F / readiness 58) minus the minutes elapsed in the block.
+  - `predicted` = minutes to 38.0 °C on the 5-min core trend (0 if HR is above 180−age for 2 min), minus a 5-min buffer.
+  - Next break = min of the two, clamped at 0. It only moves down within a block and resets after a break.
+  - It reaches 0 exactly when the validated alert fires (minute 22 on S2). The planned block running out also raises "Break now".
+  - The UI counts down smoothly between minute updates, using the feed rate.
+- **Product-facing state fields**: `shift_state`, `heart_rate`, `core_temp`, `strain`, `strain_zone`, `next_break_min`,
+  `cleared_in_min`, `stripes`, `band`, `checkin`, `rate`. The v2 front ends read only these. The old fields stay for v1 and the tests.
+- **"Cleared in ~N min"** = minutes until HR is under 110, from the last recovery drop.
+- **Crew now:** only Wearer 5 has a live feed. Everyone else is listed as Off shift with their heat readiness. Nobody is
+  shown as working without data.
+- **Emergency call** without Twilio shows "Call line not set up" on the Calling screen. This is the honest wording
+  that avoids the forbidden word "simulated".
+- `scripts/check_copy.sh` scans:
+  - the built console (our chunks; vendor libraries and `presenter*` excluded);
+  - the console source (`src/presenter` excluded);
+  - every string literal in the Swift app.
+  It's a whole-word, case-insensitive match. It does not OCR screenshots.
+
+### Definition of done (PRODUCT_SPEC §10)
+- [x] `pytest`: 22 passed, including **alert at minute 22 on S2**, **`work_plan(104,58,False) == ("Danger",25,15)`**, next
+      break counting down to 0 at minute 22, and presenter feed → alert → break → cleared.
+- [x] `dashboard-v2` builds (`npm run build`). Screenshots at 1920×1080 and 1440×900 in `screenshots/`:
+  - `console_alert_*`: Crew now with Wearer 5 in Alert;
+  - `console_work_*`: during work;
+  - `console_break_*`: during a break;
+  - `console_readiness_*`: Readiness tab.
+
+  Fixed after review: hero row overlap at 1440 ("Break now" now wraps to 2 lines, stats 80 px at ≤1600 wide), core temp
+  truncation, strain-map zone labels inside their own zones, grid fits 900 px height, "Last night" label clipped, wrong
+  font on "No nights yet". Automated check: no text under 14 px at either size.
+- [x] iPhone app builds from the CLI. Simulator (iPhone 14, iOS 18.6) screenshots:
+  `phone_today`, `phone_shift`, `phone_break`, `phone_break_now`, `phone_are_you_ok`, `phone_calling` (+ `phone_cleared`).
+  Fixed after review: alarm screens under the status bar, "Break now" line spacing, ribbon too cramped, background.
+- [x] `scripts/check_copy.sh` passes.
+- [x] Presenter keys (console) and `/presenter` (buttons) drive the replayed shift: next break counts down, alert at
+      minute 22, `B` → recovery → cleared (`dashboard-v2/scripts/shots.mjs`, `dashboard-v2/scripts/presenter_check.mjs`).
+
+### Presenter controls (no on-screen hint)
+| Key on the console | `/presenter` button | Does |
+|---|---|---|
+| `R` | R | start / restart the shift feed |
+| `1` `2` `3` `4` | speeds | ×1, ×15, ×30, ×60 shift minutes per real minute |
+| `B` | B | start break |
+| `C` | C | end break (back to work, new work block) |
+| `E` | E | emergency flow: phone shows "Are you OK?" 30-s countdown, then calls |
+| `0` | 0 | reset |
+
+`/presenter/compare` is the experiment slide: three heat-stripe bands labelled T-shirt / Two hoodies / Two hoodies + breaks.
+It's not linked from the product.
+
+### Run (v2)
+```bash
+cd ~/Desktop/siesta
+# backend in replay mode (or put LIVE_SOURCE=replay in .env)
+LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+.venv/bin/python -m pytest
+
+# console: build once, then it's served at http://localhost:8000/ (presenter: /presenter)
+cd dashboard-v2 && npm install && npm run build && cd ..
+cd dashboard-v2 && node scripts/shots.mjs && node scripts/presenter_check.mjs && cd ..   # screenshots + presenter check
+scripts/check_copy.sh
+
+# iPhone app (simulator)
+cd app/ios
+xcodebuild -project Siesta.xcodeproj -scheme Siesta -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+xcrun simctl boot "Siesta iPhone 14"; open -a Simulator
+xcrun simctl install "Siesta iPhone 14" build/Build/Products/Debug-iphonesimulator/Siesta.app
+xcrun simctl launch "Siesta iPhone 14" com.siesta.app
+cd ../.. && .venv/bin/python scripts/phone_shots.py <udid>   # phone screenshots, driven by presenter commands
+```
+
+### Needs a human (v2)
+1. **Run on the real iPhone 14.** Open `app/ios/Siesta.xcodeproj` in Xcode → target Siesta → Signing & Capabilities
+   → pick your team (free Apple ID works). Plug in the phone, turn on Developer Mode, Run. In the app go to Me → Server
+   and enter `http://<laptop LAN IP>:8000` (`ipconfig getifaddr en0`), then tap Reconnect. Allow local-network access when asked.
+2. **Add the band SDK.** In Xcode: File → Add Package Dependencies →
+   `https://github.com/GetSensr-io/mobile_sensorbio_sdk_ios_binary` (v7.0.0) → add `SensorBioSDK` to the Siesta
+   target. Then `SensorBioBandSource` compiles in. Check one guess first: `SB_DiscoveredDevice` is used as `.id` /
+   `.name`, which the interface doc doesn't spell out. Then Me → Sign in → Pair → press the band's button.
+   Quit the official Sensor Bio app first.
+3. For the live band demo, set `LIVE_SOURCE=band`. For the safe fallback, set `LIVE_SOURCE=replay`; the app looks the same.
+4. Twilio and `NWS_USER_AGENT` as below. The emergency contact's phone number is entered on the phone (Me).
+5. Raw Sensor Bio exports in `data/raw_data/` were lost on Dec 4 and need re-exporting. Nothing in the app needs them.
+
+---
+
+# v1 notes (kept for reference)
 
 ## Decisions made while building (change any of them)
 - **Phone app is Android (Kotlin + Compose).** CLAUDE.md left the demo phone as "[FILL IN]". This Mac has no
