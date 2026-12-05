@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from backend import crew as crewmod
 from backend.config import DATA, DEFAULT_LAT, DEFAULT_LON, ROOT, SENSORBIO_BASE, env
 from backend.heat import day_hours, heat_source, nws_heat, preview_july
+from models import breaks as B
 from models.readiness import effective_heat_index, work_plan, zone as heat_zone
 from models.strain import check_alert
 from backend.live import hub, live_source
@@ -23,14 +24,25 @@ log = logging.getLogger("siesta")
 app = FastAPI(title="Siesta", version="0.2")
 
 
-async def refresh_plan() -> None:
-    """The shift's planned work block comes from today's readiness + heat index (same as /api/me)."""
+def employer_floor() -> B.Floor:
+    """EMPLOYER_BREAK="60/10" = at least 10 min rest after every 60 min of work. Default: none."""
+    v = env("EMPLOYER_BREAK")
     try:
+        w, r = (int(x) for x in v.split("/"))
+        return B.Floor(work_every=w, rest_min=r)
+    except ValueError:
+        return B.Floor()
+
+
+async def refresh_plan() -> None:
+    """Today's zone decides whether every break is a cool-down (Extreme danger); the floor comes from config."""
+    try:
+        hub.floor = employer_floor()
+        hub.s.floor = hub.floor
         heat = await heat_for(DEFAULT_LAT, DEFAULT_LON, None)
         me = crewmod.me_view(await crewmod.get_crew(), heat["heat_index_f"], heat)
         plan = me.get("plan") or {}
-        hub.plan = (plan.get("work_min"), plan.get("rest_min"))
-        hub.s.work_min, hub.s.rest_min = hub.plan
+        hub.s.extreme_heat = plan.get("zone") == "Extreme danger"
     except Exception as e:  # noqa: BLE001
         log.warning("work plan unavailable (%s)", type(e).__name__)
 
@@ -131,11 +143,36 @@ async def api_today(lat: float = DEFAULT_LAT, lon: float = DEFAULT_LON, hi: floa
         "danger_from": {"heat": first_at("hi", 103), "you": first_at("eff", 103)},
         "extreme_from": {"heat": first_at("hi", 90), "you": first_at("eff", 90)},
         "plan": me.get("plan"),
-        "blocks": plan_blocks(hours, score, sick) if score is not None else [],
+        "blocks": day_blocks(hours, sick),
     }
 
 
-SESSIONS = [("S2", "2026-12-01T22:29"), ("S3", "2026-12-02T09:56"), ("S1b", "2026-12-02T14:47")]
+def learned_reset_len() -> int:
+    """Clearing time from the wearer's real breaks (S3: both breaks cleared in 3 min)."""
+    f = DATA / "rides_minute.json"
+    if not f.exists():
+        return 3
+    rows = json.loads(f.read_text()).get("S3") or []
+    runs, n = [], 0
+    for r in rows:
+        if r[6] == "break":
+            n += 1
+        elif n:
+            runs.append(n); n = 0
+    return max(B.RESET_MIN, round(sum(runs) / len(runs))) if runs else 3
+
+
+def day_blocks(hours: list[dict], sick: bool, start: int = 8, end: int = 16) -> list[dict]:
+    """Today's plan: work, expected resets and planned cool-downs (prototype rule, see models/breaks.py)."""
+    if sick:
+        return [{"start": start * 60, "end": end * 60, "kind": "light", "zone": "Extreme danger"}]
+    zones = {h["hour"]: h["zone"] for h in hours}
+    return B.day_plan(zones, start, end, reset_len=learned_reset_len(), floor=employer_floor())
+
+
+# The three recorded sessions: start and end from the band's own workout records (export week 2, UTC-6).
+SESSIONS = [("S1b", "2026-12-02T14:47", "2026-12-02T15:17"), ("S3", "2026-12-02T09:56", "2026-12-02T10:33"),
+            ("S2", "2026-12-01T22:29", "2026-12-01T22:59")]
 
 
 @app.get("/api/history")
@@ -145,7 +182,7 @@ async def api_history():
     f = DATA / "rides_minute.json"
     if f.exists():
         rides = json.loads(f.read_text())
-        for key, start in SESSIONS:
+        for key, start, end in SESSIONS:
             rows = rides.get(key) or []
             mins = [r[0] for r in rows]
             core = [r[4] for r in rows]
@@ -161,11 +198,26 @@ async def api_history():
                     fired = True
                     alerts.append({"minute": r[0], "reason": "Core temp rising", "outcome": "No break taken"})
             breaks = sum(1 for i, r in enumerate(rows) if r[6] == "break" and (i == 0 or rows[i - 1][6] != "break"))
-            out.append({"id": key.lower(), "start": start, "minutes": len(rows),
+            from datetime import datetime
+            dur = int((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() // 60)
+            out.append({"id": key.lower(), "start": start, "end": end, "minutes": dur,
                         "peak_strain": round(max((r[5] for r in rows), default=0), 1), "breaks": breaks,
                         "alerts": alerts,
                         "rows": [[r[0], r[2], round(r[4], 3), round(r[5], 2), int(r[6] == "break")] for r in rows]})
     return out
+
+
+@app.get("/api/compare")
+async def api_compare():
+    """Presenter only: rest under the old fixed Danger plan vs Siesta's breaks, on S3's real working minutes."""
+    f = DATA / "rides_minute.json"
+    if not f.exists():
+        raise HTTPException(503, "data/rides_minute.json is missing")
+    work = [r[2] for r in json.loads(f.read_text())["S3"] if r[6] != "break"]
+    _, br = B.simulate(work)
+    return {"ride": "S3", "work_min": len(work), "fixed_rest_min": B.fixed_rest(len(work), 25, 15),
+            "siesta_rest_min": sum(b["minutes"] for b in br),
+            "breaks": [{"kind": b["kind"], "minutes": b["minutes"], "at": b["start"]} for b in br]}
 
 
 @app.get("/api/rides")
@@ -252,7 +304,7 @@ async def ws_live(ws: WebSocket, role: str = "phone", source: str = "band"):
 
 @app.get("/api/live")
 async def api_live():
-    return hub.s.snapshot()
+    return hub.snap()
 
 
 @app.get("/api/config")
