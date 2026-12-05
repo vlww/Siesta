@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siesta prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE product: a heat-safety app that reads like a shipped instrument, not a template
+   IDEA a heat gauge: everything sits on one ramp from bone to ember to crimson; shade-blue is the only cool colour, for rest
+   PICTURE two maps: readiness x heat index (where you land today) and core temp x heart rate (your ride's path through strain)
+   COLOUR dried-blood ground #2a0806, app near-black #110807, bone text, ramp amber #f2b45a / orange #ef7a2a / ember #e0401c / crimson #b0120c, shade #8db7b9
+   TYPE Sofia Sans Condensed 800 for figures and titles, Instrument Sans for text
+   LAYOUT laptop: phone left, notes right on one red band; phone: title, phone, notes */
+:root{--ground:#2a0806;--ground2:#3d0d09;--onground:#f3e6da;--onground2:#c9a99a;--abg:#110807;--asurf:#1b0e0b;--arule:#33201b;--bone:#f3e9df;--ash:#a8968c;--c0:#f2b45a;--c1:#ef7a2a;--c2:#e0401c;--c3:#b0120c;--shade:#8db7b9;color-scheme:light dark;--pbg:light-dark(#ffffff,#170d0b);--pink:light-dark(#1d1210,#f3e9df);--pmute:light-dark(#6e5d56,#b3a197);--prule:light-dark(#eadfd8,#33221d);--psurf:light-dark(#fbf6f2,#21130f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--ground);color:var(--onground);font:15px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;margin:0;line-height:1.02;letter-spacing:-.01em}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px) clamp(28px,4vw,56px)}
+.wrap{max-width:1240px;margin:0 auto}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 32px;align-items:end;margin-bottom:24px;border-bottom:1px solid #5a1d16;padding-bottom:18px}
+.head h1{font-size:clamp(44px,6vw,72px)}
+.head p{margin:6px 0 0;color:var(--onground2);max-width:60ch}
+.facts{display:grid;grid-template-columns:repeat(4,auto);gap:0 26px}
+.facts div{font:800 32px/1 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}.facts span{display:block;font:500 13px "Instrument Sans",sans-serif;color:var(--onground2);margin-top:6px}
+.grid{display:grid;grid-template-columns:392px minmax(0,1fr);gap:32px;align-items:start}
+/* phone */
+.phone{width:100%;max-width:392px;margin:0 auto;background:#000;border-radius:44px;padding:10px;border:1px solid #4a1712}
+.scr{position:relative;height:790px;background:var(--abg);color:var(--bone);border-radius:35px;overflow:hidden;display:flex;flex-direction:column}
+.sbar{display:flex;justify-content:space-between;align-items:center;padding:14px 26px 4px;font:600 14px "Instrument Sans",sans-serif;font-variant-numeric:tabular-nums}
+.notch{width:104px;height:28px;background:#000;border-radius:16px;position:absolute;left:50%;top:10px;transform:translateX(-50%)}
+.sig{display:flex;gap:3px;align-items:end}.sig i{width:3px;background:var(--bone);border-radius:1px}
+.body{flex:1;overflow-y:auto;padding:10px 18px 18px;scrollbar-width:none}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--arule);padding:6px 6px 16px}
+.tabs button{border:0;background:none;color:var(--ash);font:500 12px "Instrument Sans",sans-serif;min-height:48px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tabs button svg{width:22px;height:22px}
+.tabs button[aria-selected=true]{color:var(--bone)}
+.tabs button[aria-selected=true] svg{color:var(--c1)}
+button:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--c0);outline-offset:2px}
+.top{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 14px}
+.top h2{font-size:32px}.top small{color:var(--ash);font-size:13px}
+.lbl{color:var(--ash);font-size:12.5px}
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:end;margin-bottom:6px}
+.num{font:800 76px/.85 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.hero .z{font:800 22px/1.05 "Sofia Sans Condensed",sans-serif}
+.hero p{margin:2px 0 0;color:var(--ash);font-size:13.5px}
+.map{position:relative;height:250px;margin:10px -4px 4px}.map svg{position:absolute;inset:0;width:100%;height:100%}
+.map text{font:11.5px "Instrument Sans",sans-serif;fill:var(--ash)}
+.sec{border-top:1px solid var(--arule);padding-top:12px;margin-top:14px}
+.sec h3{font-size:19px;margin-bottom:6px}
+.drv{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 14px;font-size:14px}
+.drv div{padding:7px 0;border-bottom:1px solid var(--arule)}
+.drv .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.drv .n{text-align:right;color:var(--ash);font-variant-numeric:tabular-nums;white-space:nowrap}
+.warn{border-left:3px solid var(--c2);background:#2a0d09;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.warn b{display:block;color:#ff8a66;font-weight:600}
+.plan{display:flex;height:26px;margin:10px 0 4px;gap:2px}
+.plan i{display:block}
+.pl{display:flex;justify-content:space-between;color:var(--ash);font-size:11.5px}
+input[type=range]{width:100%;accent-color:var(--c1);height:32px}
+.btn{display:block;width:100%;min-height:50px;border:0;border-radius:10px;font:600 16px "Instrument Sans",sans-serif;cursor:pointer;background:var(--c2);color:#fff}
+.btn.alt{background:transparent;color:var(--bone);border:1px solid var(--arule)}
+.btn+.btn{margin-top:10px}
+.sel{width:100%;font:15px "Instrument Sans",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--arule);background:var(--asurf);color:var(--bone)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--arule);border-radius:8px;overflow:hidden;margin-bottom:12px}
+.seg button{border:0;background:none;color:var(--ash);font:500 13px "Instrument Sans",sans-serif;min-height:40px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--arule)}
+.seg button[aria-pressed=true]{background:var(--bone);color:var(--abg);font-weight:600}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--arule);border-bottom:1px solid var(--arule);margin:4px 0 10px}
+.trio div{padding:8px 0 8px 10px;border-left:1px solid var(--arule)}.trio div:first-child{border-left:0;padding-left:0}
+.trio b{display:block;font:800 24px/1.05 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pred{font-size:14px;margin:0 0 12px}.pred b{display:block;font-weight:600}
+.ctl{display:grid;grid-template-columns:1fr 60px 60px;gap:8px}
+.ctl .btn{min-height:46px;font-size:15px}
+.sm{min-height:46px;border-radius:10px;border:1px solid var(--arule);background:transparent;color:var(--bone);font:600 13px "Instrument Sans",sans-serif;cursor:pointer}
+.note{color:var(--ash);font-size:12.5px;margin:10px 0 0}
+.crew{border-top:1px solid var(--arule)}
+.cr{display:grid;grid-template-columns:44px minmax(0,1fr) 56px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--arule);cursor:pointer}
+.cr .s{font:800 28px/1 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.cr .w{font-weight:600}.cr small{color:var(--ash);display:block;font-size:12.5px}
+.cr svg{width:56px;height:22px}
+.dt{font-size:13px;color:var(--ash);padding:0 0 10px 54px;border-bottom:1px solid var(--arule)}
+.tally{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:12px}
+.tally b{display:block;font:800 26px/1 "Sofia Sans Condensed",sans-serif}.tally span{color:var(--ash);font-size:12px}
+.field{margin-bottom:16px}.field label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.field input{width:100%;font:16px "Instrument Sans",sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--arule);background:var(--asurf);color:var(--bone)}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:14px}.kv span,.kv b{padding:7px 0;border-bottom:1px solid var(--arule)}.kv b{text-align:right;font-weight:600}
+.toast{position:absolute;left:12px;right:12px;top:50px;background:var(--bone);color:var(--abg);border-radius:12px;padding:12px 14px;font-size:14px;z-index:5}
+.toast b{display:block}
+.ov{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;padding:60px 22px 30px}
+.ov .k{font-size:13px;font-weight:600;opacity:.85}
+.ov h2{font-size:46px;margin:10px 0 12px}.ov p{margin:0 0 12px;font-size:16px}
+.ov .big{font:800 92px/.9 "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.ov .sp{flex:1}
+.ov.red{background:var(--c3);color:#fff}.ov.red .btn{background:#fff;color:var(--c3)}.ov.red .btn.alt{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.ov.dark{background:#070302;color:var(--bone)}
+.ovk{display:grid;grid-template-columns:minmax(0,1fr) auto;font-size:15px;border-top:1px solid rgba(255,255,255,.3);margin:6px 0 14px}.ovk span,.ovk b{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.3)}.ovk b{text-align:right;font-variant-numeric:tabular-nums}
+.rec{height:120px;margin:6px 0}.rec svg{width:100%;height:100%}.rec text{font:12px "Instrument Sans",sans-serif}
+.ring{width:96px;height:96px;border-radius:50%;border:2px solid var(--c2);display:grid;place-items:center;margin:18px auto;animation:p 1.4s ease-in-out infinite}
+@keyframes p{50%{box-shadow:0 0 0 14px rgba(224,64,28,.18)}}
+@media(prefers-reduced-motion:reduce){.ring{animation:none}}
+/* notes panel */
+.pan{background:var(--pbg);color:var(--pink);border-radius:14px;padding:22px}
+.pan h2{font-size:clamp(28px,3vw,36px);margin-bottom:6px}
+.pan .lead{color:var(--pmute);margin:0 0 16px;max-width:68ch}
+.pan h3{font-size:21px;margin:22px 0 8px}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.pan svg text{font:12.5px "Instrument Sans",sans-serif;fill:var(--pmute)}
+.rule{border-left:3px solid var(--c1);padding:4px 0 4px 12px;font-size:14.5px;max-width:72ch}
+.log{list-style:none;margin:0;padding:0;font-size:14px;max-height:230px;overflow-y:auto;border-top:1px solid var(--prule)}
+.log li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--prule)}
+.log li span{color:var(--pmute);font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--prule)}
+th{color:var(--pmute);font-weight:600}
+.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.demo{display:flex;flex-wrap:wrap;gap:8px}
+.demo button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--pink);background:transparent;color:var(--pink);font:600 14px "Instrument Sans",sans-serif;cursor:pointer}
+.demo button.hot{background:var(--c2);border-color:var(--c2);color:#fff}
+.pnote{color:var(--pmute);font-size:13px;margin-top:12px;max-width:72ch}
+@media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}.head{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.facts{grid-template-columns:repeat(2,auto);gap:14px 26px}}
+@media(max-width:430px){.phone{padding:6px;border-radius:38px}.scr{height:740px;border-radius:32px}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<div class="head">
+<div><h1>Siesta</h1><p>Heat safety from the Sensor Bio band. A working prototype on real data: tap through the app, and the notes beside it show the math behind each screen.</p></div>
+<div class="facts" id="facts"></div>
+</div>
+<div class="grid">
+<div class="phone"><div class="scr" id="scr">
+<div class="notch"></div>
+<div class="sbar"><span id="clock">9:41</span><span class="sig" aria-hidden="true"><i style="height:5px"></i><i style="height:8px"></i><i style="height:11px"></i><i style="height:14px"></i></span></div>
+<div class="body" id="body"></div>
+<nav class="tabs" role="tablist" id="tabs">
+<button role="tab" id="t-today" data-t="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>Today</button>
+<button role="tab" id="t-live" data-t="live"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12h4l3-7 5 14 3-7h5"/></svg>Live</button>
+<button role="tab" id="t-crew" data-t="crew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M15 14.6c2.8-.4 5.4 1.3 6.3 4.4"/></svg>Crew</button>
+<button role="tab" id="t-you" data-t="you"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/></svg>You</button>
+</nav>
+<div id="ov"></div>
+</div></div>
+<div class="pan" id="pan"></div>
+</div>
+</div>
+</section>
+<script>
+{
+const D={"sd":{"asleep":129.47,"rhr":2.93,"hrv":15.18,"rr":0.39},"corr":0.58,"nPairs":68,"nNights":72,"people":[{"w":1,"me":false,"nights":5,"hist":[{"date":"20261122","score":90,"sick":false,"z":{"asleep":0.06,"rhr":-0.34,"hrv":0.49,"rr":0.64},"asleep":502,"rhr":41,"hrv":100,"rr":15.8,"sens":60},{"date":"20261123","score":92,"sick":false,"z":{"asleep":0.55,"rhr":-0.34,"hrv":0.43,"rr":0.38},"asleep":555,"rhr":41,"hrv":99,"rr":15.7,"sens":50},{"date":"20261124","score":88,"sick":false,"z":{"asleep":-0.36,"rhr":-0.34,"hrv":-0.56,"rr":-0.38},"asleep":466,"rhr":41,"hrv":88,"rr":15.5,"sens":40},{"date":"20261125","score":87,"sick":false,"z":{"asleep":0.29,"rhr":0.68,"hrv":-0.36,"rr":0.0},"asleep":522,"rhr":43,"hrv":91,"rr":15.6,"sens":39},{"date":"20261126","score":83,"sick":false,"z":{"asleep":-0.79,"rhr":0.68,"hrv":-0.07,"rr":-0.38},"asleep":410,"rhr":43,"hrv":94,"rr":15.5,"sens":40}],"base":{"asleep":502,"rhr":41.0,"hrv":94.0,"rr":15.6}},{"w":2,"me":false,"nights":6,"hist":[{"date":"20261120","score":60,"sick":false,"z":{"asleep":-0.63,"rhr":1.02,"hrv":-1.45,"rr":-0.13},"asleep":334,"rhr":50,"hrv":83,"rr":14.7,"sens":58},{"date":"20261121","score":92,"sick":false,"z":{"asleep":-0.33,"rhr":-1.36,"hrv":1.52,"rr":-2.54},"asleep":373,"rhr":45,"hrv":113,"rr":13.9,"sens":69},{"date":"20261122","score":82,"sick":false,"z":{"asleep":0.33,"rhr":-1.02,"hrv":3.95,"rr":1.65},"asleep":416,"rhr":46,"hrv":150,"rr":15.2,"sens":68},{"date":"20261123","score":83,"sick":false,"z":{"asleep":0.68,"rhr":0.0,"hrv":-0.07,"rr":1.4},"asleep":461,"rhr":48,"hrv":97,"rr":15.1,"sens":50},{"date":"20261125","score":68,"sick":false,"z":{"asleep":1.2,"rhr":1.71,"hrv":-1.65,"rr":-1.27},"asleep":528,"rhr":52,"hrv":80,"rr":14.4,"sens":20},{"date":"20261126","score":62,"sick":false,"z":{"asleep":-2.9,"rhr":0,"hrv":0,"rr":0},"asleep":41,"rhr":null,"hrv":null,"rr":null,"sens":null}],"base":{"asleep":394,"rhr":48.0,"hrv":97.0,"rr":14.7}},{"w":3,"me":false,"nights":5,"hist":[{"date":"20261120","score":20,"sick":true,"z":{"asleep":-0.19,"rhr":3.75,"hrv":-3.29,"rr":4.33},"asleep":359,"rhr":61,"hrv":28,"rr":15.0,"sens":59},{"date":"20261121","score":91,"sick":false,"z":{"asleep":0.14,"rhr":-0.68,"hrv":0.92,"rr":0.51},"asleep":387,"rhr":49,"hrv":84,"rr":13.5,"sens":69},{"date":"20261122","score":82,"sick":false,"z":{"asleep":0.9,"rhr":0.34,"hrv":-0.72,"rr":0.51},"asleep":486,"rhr":51,"hrv":67,"rr":13.5,"sens":60},{"date":"20261123","score":95,"sick":false,"z":{"asleep":0.05,"rhr":-0.68,"hrv":0.86,"rr":-2.04},"asleep":379,"rhr":49,"hrv":83,"rr":12.7,"sens":69},{"date":"20261124","score":79,"sick":false,"z":{"asleep":-0.33,"rhr":0.34,"hrv":-0.13,"rr":-1.02},"asleep":340,"rhr":51,"hrv":73,"rr":13.1,"sens":48}],"base":{"asleep":379,"rhr":51.0,"hrv":73.0,"rr":13.5}},{"w":4,"me":false,"nights":5,"hist":[{"date":"20261122","score":64,"sick":false,"z":{"asleep":0.15,"rhr":1.02,"hrv":-1.35,"rr":1.53},"asleep":432,"rhr":71,"hrv":37,"rr":16.6,"sens":60},{"date":"20261123","score":58,"sick":false,"z":{"asleep":-1.89,"rhr":1.02,"hrv":-0.49,"rr":-0.76},"asleep":179,"rhr":71,"hrv":50,"rr":16.0,"sens":64},{"date":"20261124","score":95,"sick":false,"z":{"asleep":-0.05,"rhr":-1.71,"hrv":0.3,"rr":-1.27},"asleep":415,"rhr":65,"hrv":58,"rr":15.8,"sens":79},{"date":"20261125","score":83,"sick":false,"z":{"asleep":0.42,"rhr":-1.02,"hrv":0.63,"rr":1.53},"asleep":468,"rhr":67,"hrv":63,"rr":16.6,"sens":80},{"date":"20261126","score":94,"sick":false,"z":{"asleep":-0.1,"rhr":0.0,"hrv":0.2,"rr":-0.76},"asleep":411,"rhr":69,"hrv":57,"rr":16.0,"sens":60}],"base":{"asleep":415,"rhr":69.0,"hrv":57.0,"rr":16.0}},{"w":5,"me":true,"nights":7,"hist":[{"date":"20261120","score":70,"sick":false,"z":{"asleep":1.0,"rhr":0.34,"hrv":0.53,"rr":2.8},"asleep":602,"rhr":48,"hrv":78,"rr":19.4,"sens":60},{"date":"20261121","score":89,"sick":false,"z":{"asleep":0.14,"rhr":-0.68,"hrv":0.86,"rr":0.76},"asleep":490,"rhr":46,"hrv":83,"rr":18.6,"sens":70},{"date":"20261122","score":93,"sick":false,"z":{"asleep":1.72,"rhr":-2.05,"hrv":1.12,"rr":0.25},"asleep":695,"rhr":42,"hrv":87,"rr":18.4,"sens":80},{"date":"20261123","score":92,"sick":false,"z":{"asleep":0.11,"rhr":0.34,"hrv":0.53,"rr":-1.27},"asleep":488,"rhr":48,"hrv":78,"rr":17.9,"sens":50},{"date":"20261124","score":63,"sick":false,"z":{"asleep":-1.04,"rhr":0.34,"hrv":-1.05,"rr":0.25},"asleep":354,"rhr":48,"hrv":62,"rr":18.4,"sens":18},{"date":"20261125","score":79,"sick":false,"z":{"asleep":-0.25,"rhr":-1.02,"hrv":-1.71,"rr":-0.51},"asleep":457,"rhr":45,"hrv":52,"rr":18.2,"sens":52},{"date":"20261126","score":58,"sick":false,"z":{"asleep":-1.09,"rhr":1.02,"hrv":-1.25,"rr":-0.51},"asleep":348,"rhr":50,"hrv":59,"rr":18.2,"sens":25}],"base":{"asleep":488,"rhr":48.0,"hrv":78.0,"rr":18.4}},{"w":6,"me":false,"nights":5,"hist":[{"date":"20261121","score":84,"sick":false,"z":{"asleep":0.13,"rhr":0.17,"hrv":0.92,"rr":1.15},"asleep":538,"rhr":54,"hrv":97,"rr":12.4,"sens":60},{"date":"20261122","score":95,"sick":false,"z":{"asleep":0.58,"rhr":-0.34,"hrv":0.92,"rr":-0.76},"asleep":577,"rhr":53,"hrv":97,"rr":11.8,"sens":60},{"date":"20261123","score":89,"sick":false,"z":{"asleep":1.77,"rhr":-1.02,"hrv":-0.16,"rr":0.64},"asleep":731,"rhr":51,"hrv":86,"rr":12.2,"sens":60},{"date":"20261124","score":82,"sick":false,"z":{"asleep":-0.71,"rhr":0.17,"hrv":-0.76,"rr":-0.13},"asleep":466,"rhr":54,"hrv":80,"rr":12.0,"sens":40},{"date":"20261125","score":33,"sick":false,"z":{"asleep":-3.18,"rhr":1.88,"hrv":-1.42,"rr":-0.51},"asleep":146,"rhr":59,"hrv":70,"rr":11.9,"sens":13}],"base":{"asleep":538,"rhr":54.0,"hrv":86.0,"rr":12.0}},{"w":7,"me":false,"nights":2,"hist":[]},{"w":8,"me":false,"nights":3,"hist":[{"date":"20261123","score":75,"sick":false,"z":{"asleep":-0.19,"rhr":-1.88,"hrv":1.91,"rr":1.02},"asleep":321,"rhr":54,"hrv":81,"rr":16.2,"sens":58},{"date":"20261124","score":95,"sick":false,"z":{"asleep":1.64,"rhr":-0.85,"hrv":0.63,"rr":-1.27},"asleep":479,"rhr":56,"hrv":68,"rr":15.6,"sens":49},{"date":"20261125","score":29,"sick":false,"z":{"asleep":-1.44,"rhr":2.73,"hrv":-2.54,"rr":0.25},"asleep":213,"rhr":63,"hrv":36,"rr":16.0,"sens":34}],"base":{"asleep":321,"rhr":56.0,"hrv":68.0,"rr":16.0}},{"w":9,"me":false,"nights":7,"hist":[{"date":"20261120","score":67,"sick":false,"z":{"asleep":-2.3,"rhr":0,"hrv":0,"rr":0},"asleep":143,"rhr":null,"hrv":null,"rr":null,"sens":null},{"date":"20261121","score":70,"sick":false,"z":{"asleep":-1.25,"rhr":0.68,"hrv":1.58,"rr":-1.27},"asleep":279,"rhr":42,"hrv":100,"rr":13.8,"sens":56},{"date":"20261122","score":73,"sick":false,"z":{"asleep":1.92,"rhr":-1.36,"hrv":-0.99,"rr":1.78},"asleep":623,"rhr":38,"hrv":75,"rr":14.5,"sens":60},{"date":"20261123","score":85,"sick":false,"z":{"asleep":-0.54,"rhr":0.68,"hrv":0.92,"rr":-1.27},"asleep":371,"rhr":42,"hrv":90,"rr":13.8,"sens":48},{"date":"20261124","score":95,"sick":false,"z":{"asleep":2.25,"rhr":-0.68,"hrv":1.05,"rr":-1.53},"asleep":665,"rhr":40,"hrv":92,"rr":13.7,"sens":70},{"date":"20261125","score":64,"sick":false,"z":{"asleep":-0.47,"rhr":0.68,"hrv":-0.92,"rr":1.78},"asleep":377,"rhr":42,"hrv":76,"rr":14.5,"sens":39},{"date":"20261126","score":73,"sick":false,"z":{"asleep":1.0,"rhr":-0.68,"hrv":-1.45,"rr":1.27},"asleep":504,"rhr":40,"hrv":68,"rr":14.3,"sens":44}],"base":{"asleep":377,"rhr":41.0,"hrv":83.0,"rr":14.1}},{"w":10,"me":false,"nights":6,"hist":[{"date":"20261121","score":92,"sick":false,"z":{"asleep":0.02,"rhr":0.34,"hrv":0.4,"rr":-2.04},"asleep":443,"rhr":48,"hrv":112,"rr":12.5,"sens":60},{"date":"20261122","score":91,"sick":false,"z":{"asleep":-0.51,"rhr":-1.71,"hrv":2.17,"rr":-1.27},"asleep":377,"rhr":43,"hrv":139,"rr":12.8,"sens":68},{"date":"20261123","score":85,"sick":false,"z":{"asleep":-0.02,"rhr":-0.34,"hrv":-0.13,"rr":1.15},"asleep":440,"rhr":47,"hrv":106,"rr":13.3,"sens":50},{"date":"20261124","score":92,"sick":false,"z":{"asleep":-0.33,"rhr":-0.34,"hrv":0.13,"rr":-1.15},"asleep":400,"rhr":47,"hrv":108,"rr":12.9,"sens":60},{"date":"20261125","score":76,"sick":false,"z":{"asleep":0.25,"rhr":0.34,"hrv":-0.92,"rr":1.15},"asleep":473,"rhr":48,"hrv":94,"rr":13.3,"sens":30},{"date":"20261126","score":66,"sick":false,"z":{"asleep":0.23,"rhr":0.68,"hrv":-0.79,"rr":2.16},"asleep":470,"rhr":49,"hrv":96,"rr":13.7,"sens":27}],"base":{"asleep":441,"rhr":47.5,"hrv":107.0,"rr":13.1}},{"w":11,"me":false,"nights":6,"hist":[{"date":"20261121","score":93,"sick":false,"z":{"asleep":0.9,"rhr":-0.68,"hrv":0.4,"rr":0.25},"asleep":523,"rhr":58,"hrv":44,"rr":14.3,"sens":60},{"date":"20261122","score":61,"sick":false,"z":{"asleep":-1.29,"rhr":0.68,"hrv":-0.79,"rr":0.25},"asleep":274,"rhr":60,"hrv":32,"rr":14.3,"sens":47},{"date":"20261123","score":95,"sick":false,"z":{"asleep":0.27,"rhr":-1.36,"hrv":0.53,"rr":-0.25},"asleep":441,"rhr":56,"hrv":46,"rr":14.2,"sens":80},{"date":"20261124","score":76,"sick":false,"z":{"asleep":1.24,"rhr":1.71,"hrv":-0.66,"rr":-0.76},"asleep":566,"rhr":63,"hrv":34,"rr":14.0,"sens":40},{"date":"20261125","score":93,"sick":false,"z":{"asleep":-0.27,"rhr":-1.02,"hrv":0.86,"rr":-1.15},"asleep":406,"rhr":57,"hrv":51,"rr":13.9,"sens":90},{"date":"20261126","score":53,"sick":false,"z":{"asleep":-1.76,"rhr":1.02,"hrv":-0.4,"rr":0.76},"asleep":213,"rhr":61,"hrv":38,"rr":14.5,"sens":39}],"base":{"asleep":423,"rhr":59.0,"hrv":41.0,"rr":14.2}},{"w":12,"me":false,"nights":7,"hist":[{"date":"20261120","score":80,"sick":false,"z":{"asleep":-0.63,"rhr":-0.51,"hrv":1.42,"rr":-0.32},"asleep":327,"rhr":56,"hrv":85,"rr":15.8,"sens":58},{"date":"20261121","score":85,"sick":false,"z":{"asleep":1.01,"rhr":-0.17,"hrv":0.76,"rr":1.27},"asleep":471,"rhr":57,"hrv":75,"rr":16.3,"sens":50},{"date":"20261122","score":95,"sick":false,"z":{"asleep":0.95,"rhr":-0.51,"hrv":0.76,"rr":-0.57},"asleep":463,"rhr":56,"hrv":75,"rr":15.7,"sens":70},{"date":"20261123","score":72,"sick":false,"z":{"asleep":1.82,"rhr":1.71,"hrv":-1.22,"rr":-0.32},"asleep":576,"rhr":62,"hrv":52,"rr":15.8,"sens":30},{"date":"20261124","score":20,"sick":true,"z":{"asleep":-2.1,"rhr":3.75,"hrv":-3.39,"rr":1.78},"asleep":136,"rhr":68,"hrv":19,"rr":16.5,"sens":13},{"date":"20261125","score":66,"sick":false,"z":{"asleep":-0.71,"rhr":0.34,"hrv":-0.63,"rr":0.64},"asleep":316,"rhr":58,"hrv":61,"rr":16.1,"sens":49},{"date":"20261126","score":81,"sick":false,"z":{"asleep":-0.32,"rhr":-0.17,"hrv":-0.13,"rr":-1.59},"asleep":353,"rhr":57,"hrv":66,"rr":15.3,"sens":58}],"base":{"asleep":353,"rhr":57.0,"hrv":66.0,"rr":15.8}},{"w":13,"me":false,"nights":0,"hist":[]},{"w":14,"me":false,"nights":4,"hist":[{"date":"20261122","score":68,"sick":false,"z":{"asleep":0.2,"rhr":0.0,"hrv":-0.2,"rr":1.91},"asleep":318,"rhr":53,"hrv":59,"rr":13.7,"sens":58},{"date":"20261124","score":69,"sick":false,"z":{"asleep":-0.2,"rhr":1.02,"hrv":-0.4,"rr":0.38},"asleep":292,"rhr":56,"hrv":56,"rr":13.1,"sens":47},{"date":"20261125","score":79,"sick":false,"z":{"asleep":-0.75,"rhr":0.0,"hrv":0.4,"rr":-0.38},"asleep":221,"rhr":53,"hrv":65,"rr":12.9,"sens":75},{"date":"20261126","score":95,"sick":false,"z":{"asleep":0.94,"rhr":-1.02,"hrv":0.2,"rr":-1.27},"asleep":414,"rhr":50,"hrv":62,"rr":12.6,"sens":80}],"base":{"asleep":305,"rhr":53.0,"hrv":60.5,"rr":13.0}},{"w":15,"me":false,"nights":4,"hist":[{"date":"20261122","score":44,"sick":false,"z":{"asleep":-3.11,"rhr":2.05,"hrv":1.98,"rr":-0.76},"asleep":87,"rhr":57,"hrv":103,"rr":13.1,"sens":51},{"date":"20261124","score":86,"sick":false,"z":{"asleep":0.72,"rhr":-0.68,"hrv":-0.4,"rr":0.76},"asleep":504,"rhr":50,"hrv":71,"rr":13.5,"sens":60},{"date":"20261125","score":87,"sick":false,"z":{"asleep":-0.61,"rhr":0.34,"hrv":0.26,"rr":-0.51},"asleep":411,"rhr":52,"hrv":77,"rr":13.2,"sens":60},{"date":"20261126","score":89,"sick":false,"z":{"asleep":0.61,"rhr":-0.34,"hrv":-0.26,"rr":0.51},"asleep":490,"rhr":51,"hrv":73,"rr":13.4,"sens":60}],"base":{"asleep":450,"rhr":51.5,"hrv":75.0,"rr":13.3}}],"rides":{"S1b":[[0.0,"2:47",84.0,31.38,37.1,0.71,"ride"],[1.0,"2:48",89.0,31.38,37.101,0.94,"ride"],[2.0,"2:49",127.0,31.56,37.109,2.65,"ride"],[3.0,"2:50",130.0,31.62,37.12,2.81,"ride"],[4.0,"2:51",130.0,31.81,37.134,2.84,"ride"],[5.0,"2:52",132.0,31.88,37.15,2.96,"ride"],[6.0,"2:53",133.0,31.94,37.169,3.05,"ride"],[7.0,"2:54",132.0,32.0,37.19,3.05,"ride"],[8.0,"2:55",135.0,32.06,37.214,3.23,"ride"],[9.0,"2:56",133.0,32.06,37.239,3.19,"ride"],[10.0,"2:57",132.0,32.12,37.264,3.2,"ride"],[11.0,"2:58",135.0,32.19,37.291,3.39,"ride"],[12.0,"2:59",136.0,32.25,37.321,3.5,"ride"],[13.0,"3:00",137.0,32.25,37.351,3.6,"ride"],[14.0,"3:01",135.0,32.31,37.381,3.58,"ride"],[15.0,"3:02",134.0,32.38,37.41,3.59,"ride"],[16.0,"3:03",138.0,32.44,37.442,3.84,"ride"],[17.0,"3:04",138.0,32.44,37.474,3.9,"ride"],[18.0,"3:05",134.0,32.56,37.503,3.79,"ride"],[19.0,"3:06",136.0,32.62,37.533,3.94,"ride"],[20.0,"3:07",139.0,32.62,37.565,4.14,"ride"],[21.0,"3:08",140.0,32.62,37.597,4.25,"ride"],[22.0,"3:09",140.0,32.62,37.629,4.32,"ride"],[23.0,"3:10",141.0,32.62,37.661,4.43,"ride"],[24.0,"3:11",138.0,32.62,37.69,4.35,"ride"],[25.0,"3:12",145.0,32.62,37.724,4.74,"ride"],[26.0,"3:13",141.0,32.69,37.754,4.62,"ride"],[27.0,"3:14",141.0,32.69,37.783,4.68,"ride"],[28.0,"3:15",140.0,32.75,37.81,4.69,"ride"],[29.0,"3:16",145.0,32.75,37.841,4.98,"ride"],[30.0,"3:17",146.0,32.69,37.872,5.09,"ride"]],"S2":[[0.0,"10:29",125.5,32.25,37.103,2.57,"ride"],[1.0,"10:30",129.0,32.44,37.108,2.74,"ride"],[2.0,"10:31",137.5,32.81,37.118,3.14,"ride"],[3.0,"10:32",141.0,33.0,37.132,3.32,"ride"],[4.0,"10:33",149.0,33.19,37.151,3.72,"ride"],[5.0,"10:34",144.0,33.31,37.171,3.54,"ride"],[6.0,"10:35",144.0,33.38,37.195,3.59,"ride"],[7.0,"10:36",150.0,33.5,37.223,3.92,"ride"],[8.0,"10:37",146.0,33.56,37.251,3.8,"ride"],[9.0,"10:38",149.0,33.62,37.283,4.0,"ride"],[10.0,"10:39",155.0,33.88,37.32,4.34,"ride"],[11.0,"10:40",158.0,34.0,37.361,4.56,"ride"],[12.0,"10:41",156.5,34.06,37.401,4.58,"ride"],[13.0,"10:42",150.0,34.12,37.438,4.36,"ride"],[14.0,"10:43",151.0,34.25,37.476,4.49,"ride"],[15.0,"10:44",150.0,34.44,37.513,4.52,"ride"],[16.0,"10:45",154.0,34.62,37.554,4.78,"ride"],[17.0,"10:46",158.0,34.69,37.597,5.05,"ride"],[18.0,"10:47",158.0,34.88,37.641,5.14,"ride"],[19.0,"10:48",163.0,35.0,37.688,5.47,"ride"],[20.0,"10:49",155.0,35.12,37.727,5.19,"ride"],[21.0,"10:50",157.0,35.19,37.768,5.36,"ride"],[22.0,"10:51",164.0,35.25,37.814,5.77,"ride"],[23.0,"10:52",164.5,35.31,37.86,5.89,"ride"],[24.0,"10:53",164.0,35.44,37.904,5.96,"ride"],[25.0,"10:54",168.0,35.56,37.95,6.24,"ride"],[26.0,"10:55",166.0,35.62,37.994,6.24,"ride"],[27.0,"10:56",164.0,35.69,38.035,6.23,"ride"],[28.0,"10:57",162.0,35.69,38.072,6.22,"ride"],[29.0,"10:58",159.5,35.75,38.107,6.18,"ride"],[30.0,"10:59",163.0,35.81,38.144,6.42,"ride"]],"S3":[[0.0,"9:56",112.0,31.81,37.102,1.97,"ride"],[1.0,"9:57",114.0,31.88,37.106,2.07,"ride"],[2.0,"9:58",128.0,32.12,37.114,2.71,"ride"],[3.0,"9:59",136.0,32.31,37.126,3.09,"ride"],[4.0,"10:00",135.0,32.44,37.141,3.08,"ride"],[5.0,"10:01",143.5,32.56,37.162,3.5,"ride"],[6.0,"10:02",148.0,32.62,37.187,3.75,"ride"],[7.0,"10:03",152.0,32.75,37.216,3.99,"ride"],[8.0,"10:04",153.0,32.75,37.248,4.1,"ride"],[9.0,"10:05",157.0,32.81,37.285,4.36,"ride"],[10.0,"10:06",155.0,32.81,37.322,4.35,"break"],[11.0,"10:07",132.0,32.88,37.346,3.37,"break"],[12.0,"10:08",110.0,32.88,37.356,2.41,"break"],[13.0,"10:09",99.0,33.0,37.36,1.92,"ride"],[14.0,"10:10",113.2,33.25,37.373,2.59,"ride"],[15.0,"10:11",127.3,33.5,37.398,3.27,"ride"],[16.0,"10:12",141.5,33.62,37.433,3.98,"ride"],[17.0,"10:13",145.0,33.69,37.471,4.21,"ride"],[18.0,"10:14",144.5,33.69,37.509,4.27,"ride"],[19.0,"10:15",147.0,33.69,37.548,4.46,"ride"],[20.0,"10:16",146.0,33.69,37.585,4.49,"ride"],[21.0,"10:17",145.0,33.69,37.621,4.52,"ride"],[22.0,"10:18",148.0,33.75,37.659,4.74,"ride"],[23.0,"10:19",146.0,33.81,37.694,4.72,"break"],[24.0,"10:20",129.5,33.94,37.714,4.02,"break"],[25.0,"10:21",111.5,34.0,37.716,3.23,"break"],[26.0,"10:22",111.0,34.06,37.718,3.21,"ride"],[27.0,"10:23",128.5,34.19,37.736,4.03,"ride"],[28.0,"10:24",138.0,34.31,37.763,4.51,"ride"],[29.0,"10:25",135.0,34.31,37.787,4.42,"ride"],[30.0,"10:26",136.0,34.31,37.811,4.52,"ride"],[31.0,"10:27",138.0,34.19,37.836,4.66,"ride"],[32.0,"10:28",144.0,34.12,37.866,4.99,"ride"],[33.0,"10:29",145.0,34.06,37.896,5.1,"ride"],[34.0,"10:30",146.0,34.06,37.926,5.2,"ride"],[35.0,"10:31",146.0,34.06,37.955,5.26,"ride"],[36.0,"10:32",148.0,34.06,37.985,5.42,"ride"]]}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const probe=document.createElement("i");probe.style.display="none";document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const ME=D.people.find(p=>p.me);
+const RIDES={S2:{name:"Two hoodies",when:"Dec 1, 10:29 pm"},S3:{name:"With breaks",when:"Dec 2, 9:56 am"},S1b:{name:"T-shirt",when:"Dec 2, 2:47 pm"}};
+const RECOVERY=[155,132,110,99];
+const st={tab:"today",who:ME.w,day:ME.hist.length-1,hi:104,ride:"S2",i:0,playing:false,speed:700,alert:null,fired:false,ignored:false,buddy:false,log:[],age:20,contact:"Mom",buddyName:"Wearer 9",open:null,brk:0,count:30,toast:"",reason:""};
+let timer=null,ctimer=null,btimer=null,ttimer=null;
+const fmtDate=d=>new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8)).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+const hm=m=>`${Math.floor(m/60)}h ${String(m%60).padStart(2,"0")}m`;
+const rcol=s=>s>=75?css("--shade"):s>=55?css("--c0"):css("--c2");
+const rlab=s=>s>=75?"Good":s>=55?"Fair":"Low";
+const person=w=>D.people.find(p=>p.w===w);
+const latest=p=>p.hist.length?p.hist.at(-1):null;
+const limitHR=()=>180-st.age;
+const rows=()=>D.rides[st.ride];
+const cur=()=>rows()[Math.min(st.i,rows().length-1)];
+const psiOf=(c,h)=>5*(c-37.1)/(39.5-37.1)+5*(h-68)/(180-68);
+/* readiness shifts the heat index you should plan for: prototype rule */
+const effHI=(hi,score)=>hi+Math.max(0,75-score)*0.3;
+const ZONES=[[0,90,"Caution","--c0",{w:50,r:10}],[90,103,"Extreme caution","--c1",{w:40,r:15}],[103,125,"Danger","--c2",{w:25,r:15}],[125,999,"Extreme danger","--c3",null]];
+const zoneOf=e=>ZONES.find(z=>e>=z[0]&&e<z[1]);
+function addLog(msg){const r=cur();st.log.unshift({t:r?`${Math.floor(r[0])} min`:"",msg})}
+function toast(msg){st.toast=msg;clearTimeout(ttimer);ttimer=setTimeout(()=>{st.toast="";render()},3200)}
+function facts(){$("facts").innerHTML=[[15,"wearers"],[D.nNights,"nights scored"],[3,"rides replayed"],[D.corr,"r vs Sensor Bio recovery"]].map(f=>`<div>${f[0]}<span>${f[1]}</span></div>`).join("")}
+/* ---------- RISK MAP: readiness x heat index ---------- */
+function riskMap(score,hi){const W=360,H=250,m={l:34,r:10,t:10,b:30},x=s=>m.l+(s-20)/80*(W-m.l-m.r),y=h=>m.t+(120-h)/40*(H-m.t-m.b);
+ const xs=[];for(let s=20;s<=100;s+=5)xs.push(s);
+ const edge=(e,s)=>e-Math.max(0,75-s)*0.3;
+ let g=`<defs><clipPath id="rm"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath></defs><g clip-path="url(#rm)">`;
+ ZONES.forEach((z,k)=>{const lo=Math.max(z[0],60),hi2=Math.min(z[1],160);const pts=xs.map(s=>`${x(s)},${y(edge(lo,s))}`).concat(xs.slice().reverse().map(s=>`${x(s)},${y(edge(hi2,s))}`));
+  g+=`<polygon points="${pts.join(" ")}" fill="${css(z[3])}" opacity="${[.16,.24,.32,.5][k]}"/>`});
+ g+=`</g>`;
+ [80,90,100,110,120].forEach(h=>g+=`<text x="${m.l-6}" y="${y(h)+4}" text-anchor="end">${h}°</text>`);
+ [20,40,60,80,100].forEach(s=>g+=`<text x="${x(s)}" y="${H-m.b+16}" text-anchor="middle">${s}</text>`);
+ g+=`<text x="${W-m.r}" y="${H-2}" text-anchor="end">your readiness →</text><text x="${m.l+4}" y="${m.t+12}">heat index °F</text>`;
+ g+=`<text x="${W-m.r-6}" y="${y(84)}" text-anchor="end" style="fill:${css("--c0")}">Caution</text><text x="${W-m.r-6}" y="${y(96)}" text-anchor="end" style="fill:${css("--c1")}">Extreme caution</text><text x="${W-m.r-6}" y="${y(112)}" text-anchor="end" style="fill:${css("--c2")}">Danger</text>`;
+ const X=x(score),Y=y(Math.min(119,Math.max(81,hi)));
+ g+=`<line x1="${X}" x2="${X}" y1="${Y}" y2="${H-m.b}" stroke="${css("--bone")}" stroke-dasharray="2 3" opacity=".6"/><line x1="${m.l}" x2="${X}" y1="${Y}" y2="${Y}" stroke="${css("--bone")}" stroke-dasharray="2 3" opacity=".6"/>`;
+ g+=`<circle cx="${X}" cy="${Y}" r="9" fill="${css("--abg")}" stroke="${css("--bone")}" stroke-width="2.5"/><circle cx="${X}" cy="${Y}" r="3.5" fill="${css("--bone")}"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Risk map: readiness ${score}, heat index ${hi} °F">${g}</svg>`}
+/* ---------- STRAIN MAP: core temp x heart rate ---------- */
+function strainMap(){const R=rows(),W=360,H=250,m={l:36,r:10,t:10,b:30},c0=36.9,c1=39.3,h0=70,h1=190,x=c=>m.l+(c-c0)/(c1-c0)*(W-m.l-m.r),y=h=>m.t+(h1-h)/(h1-h0)*(H-m.t-m.b),L=limitHR();
+ const hAt=(k,c)=>68+(180-68)*(k/5-(c-37.1)/(39.5-37.1));
+ let g=`<defs><clipPath id="sm"><rect x="${m.l}" y="${m.t}" width="${W-m.l-m.r}" height="${H-m.t-m.b}"/></clipPath></defs><g clip-path="url(#sm)">`;
+ [[5,7,"--c1",.22],[7,9,"--c2",.32],[9,14,"--c3",.55]].forEach(b=>{g+=`<polygon points="${x(c0)},${y(hAt(b[0],c0))} ${x(c1)},${y(hAt(b[0],c1))} ${x(c1)},${y(hAt(b[1],c1))} ${x(c0)},${y(hAt(b[1],c0))}" fill="${css(b[2])}" opacity="${b[3]}"/>`});
+ g+=`</g>`;
+ g+=`<line x1="${x(38)}" x2="${x(38)}" y1="${m.t}" y2="${H-m.b}" stroke="${css("--c2")}" stroke-dasharray="4 3"/><line x1="${m.l}" x2="${W-m.r}" y1="${y(L)}" y2="${y(L)}" stroke="${css("--c0")}" stroke-dasharray="4 3"/>`;
+ g+=`<text x="${x(38)+4}" y="${H-m.b-6}" style="fill:${css("--c2")}">38.0 °C</text><text x="${m.l+4}" y="${y(L)-5}" style="fill:${css("--c0")}">HR limit ${L}</text>`;
+ [80,120,160].forEach(h=>g+=`<text x="${m.l-6}" y="${y(h)+4}" text-anchor="end">${h}</text>`);
+ [37,37.5,38,38.5,39].forEach(c=>g+=`<text x="${x(c)}" y="${H-m.b+16}" text-anchor="middle">${c.toFixed(1)}</text>`);
+ g+=`<text x="${W-m.r}" y="${H-2}" text-anchor="end">core temp, est. °C →</text><text x="${m.l+4}" y="${m.t+12}">heart rate</text>`;
+ g+=`<text x="${W-m.r-6}" y="${m.t+14}" text-anchor="end" style="fill:${css("--bone")};font-weight:600">very high</text><text x="${x(38.62)}" y="${y(96)}" style="fill:${css("--c1")};font-weight:600">moderate</text>`;
+ const pts=R.slice(0,st.i+1).map(r=>`${x(r[4]).toFixed(1)},${y(Math.max(h0,r[2])).toFixed(1)}`).join(" ");
+ g+=`<polyline points="${pts}" fill="none" stroke="${css("--bone")}" stroke-width="1.8" stroke-linejoin="round" opacity=".85"/>`;
+ const r=cur();g+=`<circle cx="${x(r[4])}" cy="${y(Math.max(h0,r[2]))}" r="8" fill="${css("--c2")}" stroke="${css("--bone")}" stroke-width="2"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Strain map: core temperature against heart rate">${g}</svg>`}
+/* ---------- TODAY ---------- */
+function today(){const p=person(st.who),h=p.hist[st.day],b=p.base;
+ if(!h)return `<div class="top"><h2>Wearer ${p.w}</h2></div><p>Fewer than 3 nights recorded, so Siesta doesn't know this person's normal yet.</p>${pickers(p)}`;
+ const e=effHI(st.hi,h.score),z=zoneOf(e),pl=h.sick?null:z[4];
+ const drv=[["Sleep",hm(h.asleep),hm(b.asleep),h.z.asleep<-.5],["Resting heart rate",h.rhr+" bpm",b.rhr+" bpm",h.z.rhr>.5],["HRV",h.hrv+" ms",b.hrv+" ms",h.z.hrv<-.5],["Breathing rate",h.rr?h.rr+"/min":"–",b.rr?b.rr+"/min":"–",h.z.rr>.5]];
+ let blocks="",t=0,k=0;if(pl){while(t<240){const len=Math.min(k%2?pl.r:pl.w,240-t);blocks+=`<i style="flex:${len};background:${k%2?css("--shade"):css(z[3])}"></i>`;t+=len;k++}}
+ return `<div class="top"><h2>${p.me?"Today":"Wearer "+p.w}</h2><small>${fmtDate(h.date)}</small></div>
+ ${h.sick?`<div class="warn"><b>Possible illness</b>Resting heart rate and breathing rate are both well above normal. No heavy heat work today.</div>`:""}
+ <div class="hero"><div class="num" style="color:${rcol(h.score)}">${h.score}</div><div><div class="lbl">Heat readiness</div><div class="z">${rlab(h.score)}, plan for ${Math.round(e)} °F</div><p>${h.score<75?`Last night pushes today's ${st.hi} °F up by ${Math.round(e-st.hi)}°.`:`Rested enough to plan for the forecast as is.`}</p></div></div>
+ <div class="map">${riskMap(h.score,st.hi)}</div>
+ <label for="hi" class="lbl">This afternoon's heat index: <b id="hiv" style="color:var(--bone)">${st.hi} °F</b> (sample forecast)</label>
+ <input id="hi" type="range" min="82" max="118" value="${st.hi}">
+ <div class="sec"><h3>${h.sick?"Light duty in the shade only":z[2]+": work "+pl.w+" min, rest "+pl.r}</h3>${pl?`<div class="plan">${blocks}</div><div class="pl"><span>1 pm</span><span>3 pm</span><span>5 pm</span></div>`:`<p class="note">Siesta won't schedule heavy heat work ${h.sick?"while you may be sick":"in this zone"}.</p>`}</div>
+ <div class="sec"><h3>Why ${h.score}</h3><div class="drv">${drv.map(d=>`<div>${d[0]}</div><div class="v" style="color:${d[3]?css("--c1"):"inherit"}">${d[1]}</div><div class="n">${d[2]}</div>`).join("")}</div><p class="note">Right column: your normal, from your other nights.</p></div>
+ <button class="btn" id="start" style="margin-top:16px">Start shift</button>
+ ${pickers(p)}`}
+function pickers(p){return `<div class="sec"><label class="lbl" for="who">Preview another wearer or night</label><select class="sel" id="who" style="margin-top:6px">${D.people.map(q=>`<option value="${q.w}" ${q.w===st.who?"selected":""}>${q.me?"You (Wearer "+q.w+")":"Wearer "+q.w}${q.hist.some(h=>h.sick)?" · sick-day flag":""}</option>`).join("")}</select>
+ ${p.hist.length?`<select class="sel" id="day" style="margin-top:8px">${p.hist.map((x,j)=>`<option value="${j}" ${j===st.day?"selected":""}>${fmtDate(x.date)} · ${x.score}${x.sick?" · sick-day flag":""}</option>`).join("")}</select>`:""}</div>`}
+/* ---------- LIVE ---------- */
+function predict(i){const R=rows();if(i<5)return null;const a=R[i],b=R[i-5];const sl=(a[4]-b[4])/(a[0]-b[0]);return{sl,eta:sl>0?(38-a[4])/sl:Infinity}}
+function live(){const R=rows(),r=cur(),L=limitHR(),p=predict(st.i),psi=r[5];
+ const band=psi>=9?["Very high","--c3"]:psi>=7?["High","--c2"]:psi>=5?["Moderate","--c1"]:["Low","--bone"];
+ let pred=`<b>Holding steady</b>Not on track to reach a limit.`;
+ if(r[6]==="break")pred=`<b style="color:${css("--shade")}">On a break</b>Recovering in the shade.`;
+ else if(r[4]>=38)pred=`<b style="color:${css("--c2")}">Over 38.0 °C core (est.)</b>Above the limit for workers not used to heat.`;
+ else if(p&&p.eta<=10)pred=`<b style="color:${css(p.eta<=5?"--c2":"--c1")}">38.0 °C in about ${Math.max(1,Math.round(p.eta))} min</b>Core rising ${p.sl.toFixed(3)} °C per minute.`;
+ return `<div class="top"><h2>Live</h2><small>${RIDES[st.ride].when}</small></div>
+ <div class="seg" role="group" aria-label="Recorded ride">${Object.keys(RIDES).map(k=>`<button id="r-${k}" data-r="${k}" aria-pressed="${k===st.ride}">${RIDES[k].name}</button>`).join("")}</div>
+ ${st.buddy?`<div class="warn"><b>${esc(st.buddyName)} was alerted</b>You ignored the break alert and crossed a safety limit.</div>`:""}
+ <div class="hero"><div class="num" style="color:${css(band[1])}">${psi.toFixed(1)}</div><div><div class="lbl">Strain index, 0–10</div><div class="z">${band[0]} strain</div><p>${Math.floor(r[0])} of ${Math.floor(R.at(-1)[0])} min</p></div></div>
+ <div class="map">${strainMap()}</div>
+ <div class="trio"><div><span class="lbl">Core, est.</span><b style="color:${r[4]>=38?css("--c2"):"inherit"}">${r[4].toFixed(2)}°</b></div><div><span class="lbl">Heart rate</span><b style="color:${r[2]>L?css("--c2"):"inherit"}">${Math.round(r[2])}</b></div><div><span class="lbl">Skin</span><b>${r[3]!=null?r[3].toFixed(1)+"°":"–"}</b></div></div>
+ <p class="pred">${pred}</p>
+ <div class="ctl"><button class="btn" id="play">${st.playing?"Pause":st.i>=R.length-1?"Replay":"Play"}</button><button class="sm" id="spd" aria-label="Speed">${st.speed===700?"1×":st.speed===350?"2×":"4×"}</button><button class="sm" id="rst">Reset</button></div>
+ <p class="note">Replays a real recorded ride, one minute per step. The line is your path through the strain bands.</p>`}
+/* ---------- CREW ---------- */
+function spark(p){const h=p.hist.slice(-7);if(!h.length)return"";const x=i=>2+i*(52/Math.max(1,h.length-1)),y=s=>20-(s-20)/80*18;return `<svg viewBox="0 0 56 22" aria-hidden="true"><polyline points="${h.map((v,i)=>`${x(i)},${y(v.score)}`).join(" ")}" fill="none" stroke="${css("--ash")}" stroke-width="1.5"/><circle cx="${x(h.length-1)}" cy="${y(h.at(-1).score)}" r="2.5" fill="${rcol(h.at(-1).score)}"/></svg>`}
+function crew(){const list=D.people.map(p=>({p,h:latest(p)})).sort((a,b)=>{if(!a.h)return 1;if(!b.h)return-1;if(a.h.sick!==b.h.sick)return a.h.sick?-1:1;return a.h.score-b.h.score});
+ const cnt={Low:0,Fair:0,Good:0,na:0};list.forEach(x=>{x.h?cnt[rlab(x.h.score)]++:cnt.na++});
+ return `<div class="top"><h2>Crew</h2><small>latest night each</small></div>
+ <div class="tally"><div><b style="color:${css("--c2")}">${cnt.Low}</b><span>low</span></div><div><b style="color:${css("--c0")}">${cnt.Fair}</b><span>fair</span></div><div><b style="color:${css("--shade")}">${cnt.Good}</b><span>good</span></div><div><b style="color:${css("--ash")}">${cnt.na}</b><span>no baseline</span></div></div>
+ <div class="crew">${list.map(({p,h})=>`<div class="cr" data-w="${p.w}" role="button" tabindex="0" aria-expanded="${st.open===p.w}"><span class="s" style="color:${h?rcol(h.score):css("--ash")}">${h?h.score:"–"}</span><span><span class="w">${p.me?"You":"Wearer "+p.w}</span>${h&&h.sick?` <span style="color:#ff8a66;font-size:12.5px;font-weight:600">· sick-day flag</span>`:""}<small>${h?fmtDate(h.date):`${p.nights} night${p.nights===1?"":"s"} recorded`}</small></span>${spark(p)}</div>
+ ${st.open===p.w&&h?`<div class="dt">Sleep ${hm(h.asleep)} (normal ${hm(p.base.asleep)}) · resting HR ${h.rhr} (${p.base.rhr}) · HRV ${h.hrv} ms (${p.base.hrv}) · breathing ${h.rr??"–"} (${p.base.rr??"–"})</div>`:""}`).join("")}</div>
+ <p class="note">Wearers anonymized. Tap a row for details.</p>`}
+/* ---------- YOU ---------- */
+function you(){return `<div class="top"><h2>You</h2><small>settings</small></div>
+ <div class="field"><label for="age">Age</label><input id="age" type="number" inputmode="numeric" min="15" max="80" value="${st.age}"><p class="note" style="margin-top:6px">Heart-rate limit: ${limitHR()} bpm (180 minus age).</p></div>
+ <div class="field"><label for="contact">Emergency contact</label><input id="contact" value="${esc(st.contact)}"></div>
+ <div class="field"><label for="buddy">Buddy for alerts</label><select class="sel" id="buddy">${D.people.filter(p=>!p.me).map(p=>`<option ${"Wearer "+p.w===st.buddyName?"selected":""}>Wearer ${p.w}</option>`).join("")}</select></div>
+ <div class="sec"><h3>Your band</h3><div class="kv"><span>Device</span><b>Sensor Bio V2</b><span>Nights recorded</span><b>${ME.nights}</b><span>Workout mode</span><b>Auto during shifts</b></div></div>`}
+/* ---------- OVERLAYS ---------- */
+function recCurve(k){const W=340,H=120,x=i=>10+i*(W-20)/3,y=h=>10+(160-h)/70*(H-30);let g=`<line x1="0" x2="${W}" y1="${y(110)}" y2="${y(110)}" stroke="${css("--shade")}" stroke-dasharray="4 3"/><text x="${W-4}" y="${y(110)-6}" text-anchor="end" style="fill:${css("--shade")}">cleared under 110</text>`;
+ const pts=RECOVERY.slice(0,k+1).map((h,i)=>`${x(i)},${y(h)}`).join(" ");g+=`<polyline points="${RECOVERY.map((h,i)=>`${x(i)},${y(h)}`).join(" ")}" fill="none" stroke="${css("--arule")}" stroke-width="2"/><polyline points="${pts}" fill="none" stroke="${css("--bone")}" stroke-width="2.5"/><circle cx="${x(k)}" cy="${y(RECOVERY[k])}" r="6" fill="${css(RECOVERY[k]<110?"--shade":"--c1")}"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" aria-label="Heart rate recovering during the break">${g}</svg>`}
+function overlay(){const r=cur();
+ if(st.alert==="alert")return `<div class="ov red" role="alertdialog" aria-label="Take a shade break"><div class="k">Siesta · now</div><h2>Take a shade break</h2><p>${esc(st.reason)}</p><div class="ovk"><span>Core, est.</span><b>${r[4].toFixed(2)} °C</b><span>Heart rate</span><b>${Math.round(r[2])} bpm</b><span>Strain index</span><b>${r[5].toFixed(1)} / 10</b></div><div class="sp"></div><button class="btn" id="brk">Start break</button><button class="btn alt" id="ign">Ignore for now</button></div>`;
+ if(st.alert==="break"){const k=Math.min(st.brk,RECOVERY.length-1),hr=RECOVERY[k],ok=hr<110;
+ return `<div class="ov dark"><div class="k" style="color:${css("--shade")}">On break · ${k} min</div><h2>${ok?"Cleared to go back":"Not cleared yet"}</h2><p style="color:${css("--ash")}">${ok?"Heart rate has recovered under 110.":"Stay in the shade until heart rate drops under 110."}</p><div class="big">${hr}<span style="font-size:24px"> bpm</span></div><div class="rec">${recCurve(k)}</div><p class="note">Recovery curve from my real ride 3 break.</p><div class="sp"></div>${ok?`<button class="btn" id="back" style="background:var(--shade);color:#0b1414">Back to work</button>`:`<button class="btn alt" id="wait" disabled>Waiting…</button>`}</div>`}
+ if(st.alert==="fall")return `<div class="ov dark" role="alertdialog" aria-label="Are you OK?"><div class="k" style="color:#ff8a66">Possible collapse detected</div><h2>Are you OK?</h2><p style="color:${css("--ash")}">Your band felt a hard impact, then no movement.</p><div class="big" style="text-align:center;font-size:120px">${st.count}</div><p style="text-align:center;color:${css("--ash")}">seconds until Siesta calls ${esc(st.contact)}</p><div class="sp"></div><button class="btn" id="ok" style="background:var(--bone);color:var(--abg)">I'm OK</button><button class="btn alt" id="skip">Skip ahead</button></div>`;
+ if(st.alert==="call")return `<div class="ov dark"><div class="k" style="text-align:center;color:${css("--ash")}">Siesta emergency call</div><div class="ring"><svg width="38" height="38" viewBox="0 0 24 24" fill="${css("--bone")}"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg></div><h2 style="text-align:center;font-size:40px">Calling ${esc(st.contact)}</h2><p class="lbl" style="margin-top:8px">Automated message</p><p style="font-size:15px;border-left:3px solid var(--c2);padding-left:12px">"This is Siesta. Your contact may have collapsed during work. Last readings: core temperature about ${r[4].toFixed(1)} °C, heart rate ${Math.round(r[2])}. Location: 2511 San Gabriel St, Austin. Their buddy ${esc(st.buddyName)} has been alerted."</p><div class="sp"></div><button class="btn" id="end">End call</button></div>`;
+ return ""}
+/* ---------- NOTES PANEL ---------- */
+function panel(){if(st.tab==="today"){const p=person(st.who);
+ return `<h2>Where you land today</h2><p class="lead">The map crosses two things: how ready your body is (from last night) and how hot it will be. A low readiness score acts like a hotter day, so the same forecast can land in a worse zone.</p>
+ <div class="rule"><b>Readiness:</b> start at 95. Lose 8 points per typical night-to-night swing of resting heart rate up, HRV down, breathing rate up, or sleep shorter, and 10 more under 6 hours of sleep. <b>Sick-day flag:</b> resting HR and breathing rate both 1.5 swings above normal.</div>
+ <div class="rule" style="margin-top:10px;border-color:var(--c2)"><b>Zones:</b> the National Weather Service heat-index bands (caution 80–90 °F, extreme caution 90–103, danger 103–125). Each point of readiness below 75 adds 0.3 °F. That shift and the work/rest splits are prototype rules, not an official standard.</div>
+ <h3>Typical night-to-night swing, all 15 wearers</h3>
+ <div class="scroll"><table><thead><tr><th>Signal</th><th class="r">One swing</th></tr></thead><tbody><tr><td>Resting heart rate</td><td class="r">${D.sd.rhr} bpm</td></tr><tr><td>HRV</td><td class="r">${D.sd.hrv} ms</td></tr><tr><td>Breathing rate</td><td class="r">${D.sd.rr} per min</td></tr><tr><td>Sleep</td><td class="r">${Math.round(D.sd.asleep)} min</td></tr></tbody></table></div>
+ <h3>${p.me?"Your":"Wearer "+p.w+"'s"} nights against Sensor Bio's recovery score</h3>
+ ${p.hist.length?`<div class="scroll"><table><thead><tr><th>Night</th><th class="r">Siesta</th><th class="r">Sensor Bio recovery</th></tr></thead><tbody>${p.hist.map(h=>`<tr><td>${fmtDate(h.date)}${h.sick?" · sick-day flag":""}</td><td class="r">${h.score}</td><td class="r">${h.sens??"–"}</td></tr>`).join("")}</tbody></table></div>`:`<p class="lead">Not enough nights.</p>`}
+ <p class="pnote">Across ${D.nPairs} nights the two scores agree at r = ${D.corr}: related, but Siesta weighs what matters for heat. Data: Sensor Bio computed metrics, Nov 20–26. Heat index is a sample forecast.</p>`}
+ if(st.tab==="live")return `<h2>Behind the replay</h2><p class="lead">${RIDES[st.ride].name} ride, recorded on my band. Heart rate comes from the raw PPG; core temperature is estimated from it with the US Army's ECTemp model.</p>
+ <div class="fig" id="chart"><svg aria-label="Core temperature and heart rate over the ride"></svg></div>
+ <h3>The strain map</h3><div class="rule">The Army's Physiological Strain Index combines core temperature and heart rate, so equal strain falls on straight diagonal lines. The bands are its moderate (5–7), high (7–9) and very high (9+) zones. Your ride draws a path toward the top right.</div>
+ <h3>Alert rule, checked every minute</h3><div class="rule">Alert when estimated core temperature is on track to reach 38.0 °C within 5 minutes, or heart rate stays above ${limitHR()} (180 minus age) for 2 minutes. On the two-hoodie ride it fires at minute 22, five minutes before the limit was crossed.</div>
+ <h3>Demo controls</h3><div class="demo"><button id="jump">Jump to minute 20</button><button class="hot" id="fall">Simulate a collapse</button></div>
+ <h3>Event log</h3><ul class="log">${st.log.length?st.log.map(e=>`<li><span>${e.t}</span>${esc(e.msg)}</li>`).join(""):`<li><span>–</span>Press Play to start the replay.</li>`}</ul>`;
+ if(st.tab==="crew"){const ok=D.people.filter(p=>p.hist.length).length;
+ return `<h2>The hackathon as one crew</h2><p class="lead">${ok} of 15 wearers have enough nights for a score. Sick-day flags sort first, then lowest readiness, so a supervisor sees who needs lighter work before the shift.</p>
+ <div class="fig" id="dist" style="min-height:200px"><svg aria-label="Readiness of every wearer"></svg></div>
+ <p class="pnote">Each dot is one wearer's latest night. Wearers 7 and 13 recorded fewer than 3 nights, so Siesta doesn't know their normal yet.</p>`}
+ return `<h2>What runs where</h2><p class="lead">Everything here comes from exported data. In the full build, the band streams to the phone and the call goes out through Twilio.</p>
+ <div class="scroll"><table><thead><tr><th>Piece</th><th>Data</th><th>In this prototype</th></tr></thead><tbody>
+ <tr><td>Readiness, sick-day flag, crew</td><td>Computed metrics, 15 wearers</td><td>Real</td></tr>
+ <tr><td>Strain map and alerts</td><td>Raw PPG, 3 recorded rides</td><td>Real, replayed</td></tr>
+ <tr><td>Cleared to go back</td><td>Ride 3 break recovery</td><td>Real, replayed</td></tr>
+ <tr><td>Risk map and work plan</td><td>Sample heat index</td><td>Prototype rule</td></tr>
+ <tr><td>Collapse and call</td><td>None</td><td>Simulated</td></tr></tbody></table></div>`}
+function drawChart(){const s=$("chart")?.querySelector("svg");if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const R=rows(),m={l:44,r:44,t:14,b:30},T=R.at(-1)[0],x=t=>m.l+t/T*(W-m.l-m.r),yc=c=>m.t+(38.7-c)/(38.7-36.9)*(H-m.t-m.b),yh=h=>m.t+(185-h)/(185-80)*(H-m.t-m.b),L=limitHR();
+ let g="";R.forEach((r,i)=>{if(r[6]==="break"&&(i===0||R[i-1][6]!=="break")){let j=i;while(j<R.length&&R[j][6]==="break")j++;g+=`<rect x="${x(r[0])}" y="${m.t}" width="${x(R[Math.min(j,R.length-1)][0])-x(r[0])}" height="${H-m.t-m.b}" fill="${css("--shade")}" opacity=".25"/>`}});
+ [37,37.5,38,38.5].forEach(v=>g+=`<text x="${m.l-6}" y="${yc(v)+4}" text-anchor="end">${v.toFixed(1)}°</text>`);
+ [100,140,180].forEach(v=>g+=`<text x="${W-m.r+6}" y="${yh(v)+4}">${v}</text>`);
+ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yc(38)}" y2="${yc(38)}" stroke="${css("--c2")}" stroke-dasharray="5 4"/><text x="${m.l+6}" y="${yc(38)-6}" style="fill:${css("--c2")};font-weight:600">38.0 °C core limit</text>`;
+ const Pg=(k,y,n)=>R.slice(0,n).map((r,i)=>(i?"L":"M")+x(r[0]).toFixed(1)+","+y(r[k]).toFixed(1)).join("");
+ g+=`<path d="${Pg(2,yh,R.length)}" fill="none" stroke="${css("--prule")}" stroke-width="2"/><path d="${Pg(4,yc,R.length)}" fill="none" stroke="${css("--prule")}" stroke-width="3"/>`;
+ g+=`<path d="${Pg(2,yh,st.i+1)}" fill="none" stroke="${css("--c0")}" stroke-width="2"/><path d="${Pg(4,yc,st.i+1)}" fill="none" stroke="${css("--c2")}" stroke-width="3.5"/>`;
+ const r=cur();g+=`<line x1="${x(r[0])}" x2="${x(r[0])}" y1="${m.t}" y2="${H-m.b}" stroke="${css("--pink")}"/><circle cx="${x(r[0])}" cy="${yc(r[4])}" r="5" fill="${css("--c2")}"/>`;
+ g+=`<text x="${m.l}" y="${H-8}">0 min</text><text x="${W-m.r}" y="${H-8}" text-anchor="end">${Math.floor(T)} min</text><text x="${(m.l+W-m.r)/2}" y="${H-8}" text-anchor="middle">red: core temp, est. (left) · amber: heart rate (right)</text>`;
+ s.innerHTML=g}
+function drawDist(){const s=$("dist")?.querySelector("svg");if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+ const m={l:12,r:12,t:28,b:36},x=v=>m.l+(v-20)/80*(W-m.l-m.r);let g="";
+ [[20,55,"--c2","Low"],[55,75,"--c0","Fair"],[75,100,"--shade","Good"]].forEach(b=>{g+=`<rect x="${x(b[0])}" y="${m.t}" width="${x(b[1])-x(b[0])-2}" height="${H-m.t-m.b}" fill="${css(b[2])}" opacity=".16"/><text x="${(x(b[0])+x(b[1]))/2}" y="${m.t-10}" text-anchor="middle" style="fill:${css("--pink")};font-weight:600">${b[3]}</text>`});
+ const pts=D.people.filter(p=>p.hist.length).map(p=>({p,h:latest(p)})).sort((a,b)=>a.h.score-b.h.score),used={};
+ pts.forEach(({p,h})=>{const k=Math.round(h.score/4);used[k]=(used[k]||0)+1;const cy=H-m.b-12-(used[k]-1)*20;g+=`<circle cx="${x(h.score)}" cy="${cy}" r="${p.me?9:7}" fill="${rcol(h.score)}" stroke="${p.me?css("--pink"):"none"}" stroke-width="2.5"/>${p.me?`<text x="${x(h.score)}" y="${cy-14}" text-anchor="middle" style="fill:${css("--pink")};font-weight:600">You</text>`:""}`});
+ [20,40,60,80,100].forEach(v=>g+=`<text x="${x(v)}" y="${H-m.b+18}" text-anchor="middle">${v}</text>`);
+ s.innerHTML=g}
+/* ---------- ENGINE ---------- */
+function step(){const R=rows();if(st.i>=R.length-1){stop();addLog("Replay finished.");render();return}
+ st.i++;const r=cur(),L=limitHR(),p=predict(st.i),prev=R[st.i-1];
+ if(!st.fired&&r[6]!=="break"){const byT=p&&r[4]<38&&p.eta<=5,byH=r[2]>L&&prev[2]>L;if(byT||byH){st.fired=true;st.alert="alert";stop();
+  st.reason=byT?`You're on track to reach 38.0 °C core in about ${Math.max(1,Math.round(p.eta))} minutes${byH?`, and your heart rate has stayed above ${L}`:""}.`:`Your heart rate has stayed above ${L} bpm for 2 minutes.`;
+  addLog(byT?`Break alert: 38.0 °C predicted in ${Math.max(1,Math.round(p.eta))} min.`:`Break alert: heart rate above ${L} for 2 min.`);try{navigator.vibrate&&navigator.vibrate([300,120,300])}catch(e){}}}
+ if(st.ignored&&!st.buddy&&(r[4]>=38||(r[2]>L&&prev[2]>L&&R[Math.max(0,st.i-2)][2]>L))){st.buddy=true;addLog(`Limit crossed. ${st.buddyName} alerted.`);toast(`${st.buddyName} was alerted`)}
+ if(prev[4]<38&&r[4]>=38)addLog("Core temp (est.) crossed 38.0 °C.");
+ render()}
+function play(){if(st.i>=rows().length-1)reset(false);st.playing=true;clearInterval(timer);timer=setInterval(step,st.speed);if(!st.log.length)addLog(`Shift started: ${RIDES[st.ride].name} ride.`)}
+function stop(){st.playing=false;clearInterval(timer)}
+function reset(clearLog=true){stop();st.i=0;st.fired=false;st.ignored=false;st.buddy=false;st.alert=null;if(clearLog)st.log=[]}
+function render(){const sc=$("body").scrollTop;
+ document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===st.tab));
+ $("body").innerHTML=(st.toast?`<div class="toast"><b>Escalated</b>${esc(st.toast)}</div>`:"")+({today,live,crew,you})[st.tab]();$("body").scrollTop=sc;
+ $("ov").innerHTML=overlay();$("pan").innerHTML=panel();drawChart();drawDist();bind();
+ $("clock").textContent=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(/ [AP]M/,"")}
+function go(t){st.tab=t;render();$("body").scrollTop=0}
+function bind(){const on=(id,ev,f)=>{const e=$(id);if(e)e.addEventListener(ev,f)};
+ on("hi","input",e=>{$("hiv").textContent=e.target.value+" °F"});on("hi","change",e=>{st.hi=+e.target.value;render()});
+ on("who","change",e=>{st.who=+e.target.value;st.day=Math.max(0,person(st.who).hist.length-1);render()});
+ on("day","change",e=>{st.day=+e.target.value;render()});
+ on("start","click",()=>{reset();play();go("live")});
+ document.querySelectorAll("[data-r]").forEach(b=>b.addEventListener("click",()=>{st.ride=b.dataset.r;reset();render()}));
+ on("play","click",()=>{st.playing?stop():play();render()});
+ on("spd","click",()=>{st.speed=st.speed===700?350:st.speed===350?175:700;if(st.playing)play();render()});
+ on("rst","click",()=>{reset();render()});
+ on("jump","click",()=>{reset();st.i=Math.min(20,rows().length-2);addLog("Jumped to minute 20.");play();render()});
+ on("fall","click",()=>{stop();st.alert="fall";st.count=30;addLog("Impact, then no motion: collapse suspected.");clearInterval(ctimer);ctimer=setInterval(()=>{st.count--;if(st.count<=0){clearInterval(ctimer);st.alert="call";addLog(`No response. Calling ${st.contact}.`)}render()},1000);render()});
+ on("brk","click",()=>{st.alert="break";st.brk=0;addLog("Break started.");clearInterval(btimer);btimer=setInterval(()=>{st.brk++;if(st.brk>=RECOVERY.length-1){clearInterval(btimer);addLog(`Cleared to go back after ${st.brk} min (HR ${RECOVERY.at(-1)}).`)}render()},1300);render()});
+ on("ign","click",()=>{st.alert=null;st.ignored=true;addLog("Alert ignored. Watching for limits.");play();render()});
+ on("back","click",()=>{st.alert=null;stop();render()});
+ on("ok","click",()=>{clearInterval(ctimer);st.alert=null;addLog("Worker responded: I'm OK.");render()});
+ on("skip","click",()=>{clearInterval(ctimer);st.count=0;st.alert="call";addLog(`No response. Calling ${st.contact}.`);render()});
+ on("end","click",()=>{st.alert=null;addLog("Call ended.");render()});
+ on("age","change",e=>{const v=+e.target.value;if(v>=15&&v<=80)st.age=v;render()});
+ on("contact","change",e=>{st.contact=e.target.value.slice(0,30)||"Mom";render()});
+ on("buddy","change",e=>{st.buddyName=e.target.value;render()});
+ document.querySelectorAll(".crew [data-w]").forEach(r=>{const f=()=>{const w=+r.dataset.w;st.open=st.open===w?null:w;render()};r.addEventListener("click",f);r.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();f()}})})}
+document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.t)));
+const ro=new ResizeObserver(()=>{drawChart();drawDist()});ro.observe($("pan"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+facts();render();
+}
+</script>
+</body>
+</html>

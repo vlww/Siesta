@@ -1,2 +1,15 @@
-data/raw_data/
+# secrets
+.env
+# data exports and derived data (never commit)
+data/
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# app builds
+app/**/build/
+app/**/.gradle/
+app/**/local.properties
+app/**/.idea/
 .DS_Store
