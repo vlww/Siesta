@@ -66,3 +66,28 @@ def test_sdk_token_needs_key(monkeypatch):
 
 def test_dashboard_root():
     assert client.get("/").status_code == 200
+
+
+def test_history_entries_never_overlap():
+    from datetime import datetime
+    with TestClient(app) as c:
+        h = c.get("/api/history").json()
+    spans = sorted((datetime.fromisoformat(s["start"]), datetime.fromisoformat(s["end"])) for s in h)
+    assert len(spans) >= 3
+    for (a0, a1), (b0, b1) in zip(spans, spans[1:]):
+        assert a1 <= b0, (a0, a1, b0, b1)
+    for s in h:
+        assert s["minutes"] == int((datetime.fromisoformat(s["end"]) - datetime.fromisoformat(s["start"])).total_seconds() // 60)
+
+
+def test_compare_fixed_vs_siesta():
+    with TestClient(app) as c:
+        r = c.get("/api/compare").json()
+    assert r["fixed_rest_min"] == 15 and r["siesta_rest_min"] < r["fixed_rest_min"]
+
+
+def test_today_plan_has_resets_and_cooldowns():
+    with TestClient(app) as c:
+        t = c.get("/api/today?hi=110").json()
+    kinds = {b["kind"] for b in t["blocks"]}
+    assert "work" in kinds and kinds & {"reset", "cooldown"}

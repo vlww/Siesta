@@ -3,7 +3,8 @@ import json
 
 from fastapi.testclient import TestClient
 
-from backend.live import RECOVERY, hub
+from backend.live import hub
+from models.breaks import recovery_hr
 from backend.main import app
 from models.tests.test_models import S2_HR
 
@@ -32,7 +33,7 @@ def test_replay_alert_at_22_then_cleared():
                 drain_until(ws, lambda x: x.get("type") == "state")
                 break
         assert alert is not None and alert["minute"] == 22
-        assert "38.0" in alert["reason"]
+        assert alert["reason"] == "Core temp rising" and alert["kind"] == "cooldown"   # 37.81 C: within 0.3 of 38.0
         assert alert["hr"] == 164 and abs(alert["core_est"] - 37.814) < 0.002   # minute-22 readings ride along
         ev = drain_until(dash, lambda x: x.get("event") == "alert")
         assert ev["minute"] == 22
@@ -40,13 +41,15 @@ def test_replay_alert_at_22_then_cleared():
         ws.send_text(json.dumps({"type": "break"}))
         drain_until(ws, lambda x: x.get("type") == "state" and x["status"] == "break")
         cleared = None
-        for k, hr in enumerate(RECOVERY, start=1):
+        for k in range(1, 20):
+            hr = recovery_hr(k)
             ws.send_text(json.dumps({"t": (22 + k) * 60, "minute": 22 + k, "hr": hr, "agg": "min"}))
             msg = drain_until(ws, lambda x: x.get("type") == "state" or x.get("cmd") == "cleared")
             if msg.get("cmd") == "cleared":
                 cleared = (k, msg)
                 break
-        assert cleared is not None and cleared[0] == 4 and cleared[1]["hr"] == 99
+        # a cool-down lasts at least 10 min, then ends once HR < 110 and the core estimate has stopped rising
+        assert cleared is not None and cleared[0] == 10 and cleared[1]["hr"] < 110
 
 
 def test_raw_readings_bucket_to_minutes():
