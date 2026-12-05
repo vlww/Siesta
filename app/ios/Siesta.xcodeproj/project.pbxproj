@@ -10,6 +10,7 @@
 		7456255430C3F88C004FCEA6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7456255330C3F88C004FCEA6 /* WidgetKit.framework */; };
 		7456255630C3F88C004FCEA6 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7456255530C3F88C004FCEA6 /* SwiftUI.framework */; };
 		7456256730C3F88D004FCEA6 /* SiestaWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7456255130C3F88C004FCEA6 /* SiestaWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7456267D30C457B5004FCEA6 /* SensorBioSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 7456267C30C457B5004FCEA6 /* SensorBioSDK */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -113,6 +114,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7456267D30C457B5004FCEA6 /* SensorBioSDK in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -197,6 +199,7 @@
 			);
 			name = Siesta;
 			packageProductDependencies = (
+				7456267C30C457B5004FCEA6 /* SensorBioSDK */,
 			);
 			productName = Siesta;
 			productReference = 7456252330C3F4CB004FCEA6 /* Siesta.app */;
@@ -305,6 +308,9 @@
 			);
 			mainGroup = 7456251A30C3F4CB004FCEA6;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				7456267B30C456EC004FCEA6 /* XCRemoteSwiftPackageReference "mobile_sensorbio_sdk_ios_binary" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7456252430C3F4CB004FCEA6 /* Products */;
 			projectDirPath = "";
@@ -540,6 +546,7 @@
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -573,6 +580,7 @@
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -761,6 +769,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7456267B30C456EC004FCEA6 /* XCRemoteSwiftPackageReference "mobile_sensorbio_sdk_ios_binary" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/GetSensr-io/mobile_sensorbio_sdk_ios_binary";
+			requirement = {
+				kind = exactVersion;
+				version = 4.3.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7456267C30C457B5004FCEA6 /* SensorBioSDK */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7456267B30C456EC004FCEA6 /* XCRemoteSwiftPackageReference "mobile_sensorbio_sdk_ios_binary" */;
+			productName = SensorBioSDK;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 7456251B30C3F4CB004FCEA6 /* Project object */;
 }

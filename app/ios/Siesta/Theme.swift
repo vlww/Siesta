@@ -163,5 +163,6 @@ enum Fmt {
         let hh = h % 12 == 0 ? 12 : h % 12
         return mm == 0 ? "\(hh) \(h < 12 ? "AM" : "PM")" : String(format: "%d:%02d", hh, mm)
     }
+    static func duration(_ minutes: Int) -> String { minutes < 60 ? "\(minutes) min" : "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m" }
     static func hm(_ minutes: Double) -> String { "\(Int(minutes) / 60)h \(String(format: "%02d", Int(minutes) % 60))m" }
 }

@@ -202,66 +202,109 @@ struct PairView: View {
                 ForEach(1...4, id: \.self) { i in Capsule().fill(i <= 1 ? S.bone : S.rule).frame(height: 3) }
             }
             .padding(.top, 10)
-            Text(b.paired ? "Paired" : "Pair your band").font(S.num(40, relativeTo: .largeTitle)).foregroundStyle(b.paired ? S.shade : S.bone)
+            Text(title(b.step)).font(S.num(40, relativeTo: .largeTitle)).foregroundStyle(color(b.step))
                 .padding(.top, 18).contentTransition(.opacity)
-            Text(b.pairing ?? (b.paired ? "Your band is on and reading your pulse." : "Hold your Sensor Bio band near your phone."))
-                .font(S.body).foregroundStyle(S.muted).contentTransition(.opacity)
+            Text(line(b.step)).font(S.body).foregroundStyle(S.muted).contentTransition(.opacity)
             Spacer()
-            ZStack {
-                if b.paired {
-                    ZStack {
-                        Circle().fill(S.shade.opacity(0.15))
-                        Image(systemName: "checkmark").font(.system(size: 70, weight: .bold)).foregroundStyle(S.shade)
-                    }
-                    .frame(width: 180, height: 180)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-                } else if b.found.isEmpty {
-                    ForEach(0..<3, id: \.self) { i in
-                        Circle().stroke(S.bone.opacity(0.35), lineWidth: 1.5)
-                            .scaleEffect(sweep ? 1.0 : 0.2).opacity(sweep ? 0 : 1)
-                            .animation(reduce ? nil : .easeOut(duration: 2.2).repeatForever(autoreverses: false).delay(Double(i) * 0.7), value: sweep)
-                    }
-                    Image(systemName: "applewatch.radiowaves.left.and.right").font(.system(size: 40)).foregroundStyle(S.bone)
-                } else {
-                    VStack(spacing: 10) {
-                        ForEach(b.found) { f in
-                            Button {
-                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                                store.source.select(deviceId: f.id)
-                            } label: { bandCard(f, busy: b.pairing != nil && b.pairing != "Tap your band") }
-                            .buttonStyle(PressStyle())
-                        }
-                    }
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .frame(maxWidth: .infinity).frame(height: 260)
+            ZStack { art(b) }.frame(maxWidth: .infinity).frame(height: 260)
             Spacer()
-            if !b.available {
-                Caption("This build has no Sensor Bio SDK: pairing is a walkthrough with a stand-in band, and shifts use a sample session.")
-            }
-            if b.paired {
-                PrimaryButton(title: "Continue", action: finish)
-            } else {
+            switch b.step {
+            case .paired: PrimaryButton(title: "Continue", action: finish)
+            case .failed:
+                PrimaryButton(title: "Try again") { store.source.endPairing(); store.pairBand() }
                 QuietButton(title: "Skip for now", color: S.muted, action: finish)
+            default: QuietButton(title: "Skip for now", color: S.muted, action: finish)
             }
         }
         .padding(24)
         .background(S.bg.ignoresSafeArea())
         .animation(S.spring, value: b)
-        .onAppear { sweep = true; store.source.beginPairing() }
-        .onChange(of: b.paired) { _, p in if p { UINotificationFeedbackGenerator().notificationOccurred(.success) } }
+        .onAppear { sweep = true; if b.step != .paired { store.pairBand() } }
+        .onChange(of: b.step) { _, st in
+            if st == .paired { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+            if case .failed = st { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+        }
     }
 
-    private func finish() { store.pairingDemo = false; done() }
+    private func title(_ s: PairStep) -> String {
+        switch s {
+        case .paired: "Paired"
+        case .pressButton: "Press the button"
+        case .failed(let f): f.title
+        default: "Pair your band"
+        }
+    }
+    private func line(_ s: PairStep) -> String {
+        switch s {
+        case .idle, .searching: "Looking for your band"
+        case .found: "Tap your band"
+        case .connecting: "Connecting"
+        case .pressButton: "Press the button on your band"
+        case .paired: "Your band is on and reading."
+        case .failed(let f): f.fix
+        }
+    }
+    private func color(_ s: PairStep) -> Color {
+        switch s { case .paired: S.shade; case .failed: S.orange; default: S.bone }
+    }
+
+    @ViewBuilder private func art(_ b: BandStatus) -> some View {
+        switch b.step {
+        case .paired:
+            ZStack {
+                Circle().fill(Color(hex: 0x6f9fd8).opacity(0.18))
+                Image(systemName: "checkmark").font(.system(size: 70, weight: .bold)).foregroundStyle(S.shade)
+            }
+            .frame(width: 180, height: 180)
+            .transition(.scale(scale: 0.6).combined(with: .opacity))
+        case .failed(let f):
+            ZStack {
+                Circle().stroke(S.orange.opacity(0.5), lineWidth: 2)
+                Image(systemName: f.icon).font(.system(size: 54, weight: .semibold)).foregroundStyle(S.orange)
+            }
+            .frame(width: 160, height: 160)
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
+        case .pressButton:
+            ZStack {
+                ForEach(0..<2, id: \.self) { i in
+                    Circle().stroke(Color(hex: 0x6f9fd8).opacity(0.5), lineWidth: 2)
+                        .scaleEffect(sweep ? 1.4 : 0.8).opacity(sweep ? 0 : 1)
+                        .animation(reduce ? nil : .easeOut(duration: 1.2).repeatForever(autoreverses: false).delay(Double(i) * 0.6), value: sweep)
+                }
+                RoundedRectangle(cornerRadius: 16).fill(S.ground).frame(width: 90, height: 120)
+                    .overlay(Circle().fill(Color(hex: 0x6f9fd8)).frame(width: 14, height: 14))
+            }
+            .frame(width: 200, height: 200)
+        case .found, .connecting:
+            VStack(spacing: 10) {
+                ForEach(b.found) { f in
+                    Button {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        store.source.select(deviceId: f.id)
+                    } label: { bandCard(f, busy: b.step == .connecting) }
+                    .buttonStyle(PressStyle())
+                }
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        case .idle, .searching:
+            ForEach(0..<3, id: \.self) { i in
+                Circle().stroke(S.bone.opacity(0.35), lineWidth: 1.5)
+                    .scaleEffect(sweep ? 1.0 : 0.2).opacity(sweep ? 0 : 1)
+                    .animation(reduce ? nil : .easeOut(duration: 2.2).repeatForever(autoreverses: false).delay(Double(i) * 0.7), value: sweep)
+            }
+            Image(systemName: "applewatch.radiowaves.left.and.right").font(.system(size: 40)).foregroundStyle(S.bone)
+        }
+    }
+
+    private func finish() { store.source.endPairing(); store.pairingDemo = false; done() }
 
     private func bandCard(_ f: FoundBand, busy: Bool) -> some View {
         HStack(spacing: 14) {
             RoundedRectangle(cornerRadius: 8).fill(S.ground).frame(width: 44, height: 56)
-                .overlay(Circle().fill(S.ember).frame(width: 8, height: 8))
+                .overlay(Circle().fill(Color(hex: 0x6f9fd8)).frame(width: 8, height: 8))
             VStack(alignment: .leading, spacing: 2) {
                 Text(f.name).font(S.strong).foregroundStyle(S.bone)
-                Caption(f.id + (store.band.battery.map { " · battery \($0)%" } ?? ""))
+                Caption(f.id)
             }
             Spacer()
             if busy { ProgressView().tint(S.bone) }

@@ -357,12 +357,12 @@ class Hub:
             await self.broadcast_state()
 
     async def reading(self, msg: dict) -> None:
-        if msg.get("spo2") and not msg.get("hr"):
+        if msg.get("spo2"):
             self.s.spo2 = float(msg["spo2"])
-            return
-        if msg.get("rr") and not msg.get("hr"):
+        if msg.get("rr"):
             self.s.breathing = float(msg["rr"])
-            return
+        if msg.get("hrv"):
+            self.s.last_hrv = msg["hrv"]
         hr = msg.get("hr")
         if hr is None or (isinstance(hr, float) and math.isnan(hr)) or hr <= 0:
             return   # 0 = not measured
@@ -604,7 +604,7 @@ class Hub:
         elif cmd == "emergency":
             self.s.checkin = False
             await self.to_dashes({"type": "event", "event": "emergency", **{k: msg.get(k) for k in ("status",)}})
-        elif "hr" in msg:
+        elif "hr" in msg or "hrv" in msg or "rr" in msg or "spo2" in msg:
             if self.s.source == "none":
                 self.s.source = "replay" if source == "replay" else "band"
             await self.reading(msg)

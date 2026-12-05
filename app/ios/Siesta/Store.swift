@@ -4,6 +4,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 import AudioToolbox
+import Security
 
 enum Tab: Hashable { case today, shift, history, me }
 
@@ -46,8 +47,27 @@ final class Store {
     var lastIbi = 0.6
     var pairingDemo = false
     var localAlerts: [AlertEntry] = []
+    /// Per-second points of the current shift (shift minutes), recorded once a second while on shift.
+    var secs: [SecPoint] = []
+    /// The band's own per-second HR for this shift (SDK `recordingHRSeries`, back-filled after gaps).
+    var bandSeries: [HRPoint] = []
+    var breathing: Double?
+    var spo2: Double?
+    var summary: ShiftSummary?
+    var localShifts: [PastShift] = []
+    var alertFrom: String?          // "lead" when the crew lead sent the break
+    /// Presenter switch: the backup stream instead of the band (only /presenter can flip it).
+    var useBackup: Bool
 
-    let source: BandSource
+    let sdk: BandSource?
+    let backup = BackupBandSource()
+    var source: BandSource { useBackup ? backup : (sdk ?? backup) }
+    var bandLive: Bool { sdk != nil && !useBackup }
+    /// The band's per-second series in shift minutes.
+    var bandMinutes: [(t: Double, hr: Double)] {
+        guard bandLive, let t0 = shiftStartEpoch else { return [] }
+        return bandSeries.map { ((($0.t - t0) / 60), $0.hr) }
+    }
     let activity = ShiftActivityController()
     @ObservationIgnored private var ws: URLSessionWebSocketTask?
     @ObservationIgnored private var timers: [Task<Void, Never>] = []
@@ -55,6 +75,10 @@ final class Store {
     @ObservationIgnored private var outbox: [[String: Any]] = []
     @ObservationIgnored private var floor: (block: Double, v: Double)?
     @ObservationIgnored private var lastMinute: Double?
+    @ObservationIgnored private var shiftStartEpoch: Double?
+    @ObservationIgnored private var secTimer: Timer?
+    @ObservationIgnored private var lastBandHR: (t: Double, hr: Double)?
+    @ObservationIgnored private var softWarned: Double?
     @ObservationIgnored private let d = UserDefaults.standard
     /// Screenshot mode: `-shot name` or `-shot name@anchor` (scrolls to a section).
     let shotArg = ProcessInfo.processInfo.arguments.drop { $0 != "-shot" }.dropFirst().first
@@ -73,15 +97,26 @@ final class Store {
         recoveryTau = d.object(forKey: "recoveryTau") as? Double
         recoveryBreaks = d.integer(forKey: "recoveryBreaks")
         manualHeat = d.object(forKey: "manualHeat") as? Double
-        source = SensorBioBandSource.isAvailable ? SensorBioBandSource() : ReplayBandSource()
-        band = source.status
+        sdk = SensorBioBandSource.isAvailable ? SensorBioBandSource() : nil
+        useBackup = sdk == nil || ProcessInfo.processInfo.arguments.contains("-shot")
+        if let raw = d.data(forKey: "localShifts"), let l = try? JSONDecoder().decode([PastShift].self, from: raw) { localShifts = l }
         if ProcessInfo.processInfo.arguments.contains("-onboarding") { onboarded = false }
         if let s = shot, s != "welcome", s != "pair" { onboarded = true }
-        source.onStatus = { [weak self] st in
-            self?.band = st
-            self?.send(["type": "band", "connected": st.connected, "worn": st.worn as Any, "battery": st.battery as Any])
+        for src in [sdk, backup].compactMap({ $0 }) {
+            src.onStatus = { [weak self, weak src] st in
+                guard let self, let src, src === self.source else { return }
+                let old = self.band
+                self.band = st
+                if old.light != st.light { self.send(["type": "led", "color": st.light.color, "blink": st.light.blinks]) }
+                if old.connected != st.connected || old.worn != st.worn || old.battery != st.battery {
+                    self.send(["type": "band", "connected": st.connected, "worn": st.worn as Any, "battery": st.battery as Any])
+                }
+            }
+            src.onReading = { [weak self, weak src] r in if let src, src === self?.source { self?.relay(r) } }
+            src.onSeries = { [weak self] pts in self?.bandSeries = pts }
         }
-        source.onReading = { [weak self] r in self?.relay(r) }
+        band = source.status
+        sdk?.restore()
         UserDefaults(suiteName: "group.vl.Siesta")?.set(server, forKey: "server")
     }
 
@@ -104,7 +139,31 @@ final class Store {
         guard let s = shift, let a = s.last_reading_age_s, s.shift_state != "alert", s.shift_state != "off" else { return false }
         return a + Date().timeIntervalSince(recvAt) > 120
     }
-    var offWrist: Bool { shot == "offwrist" || shift?.band.worn == false }
+    var offWrist: Bool { shot == "offwrist" || (bandLive ? band.worn == false : shift?.band.worn == false) }
+    var lowBattery: Int? {
+        let b = bandLive ? band.battery : shift?.band.battery
+        return b.flatMap { $0 < 20 ? $0 : nil }
+    }
+    var breakKind: String { shift?.break_kind ?? "reset" }
+    var isCoolDown: Bool { breakKind == "cooldown" }
+    /// History: the recorded sessions plus shifts recorded on this phone, newest first, never overlapping.
+    var allShifts: [PastShift] {
+        var out: [PastShift] = []
+        for s in (localShifts + history).sorted(by: { $0.start > $1.start }) {
+            if out.contains(where: { $0.overlaps(s) }) { continue }
+            out.append(s)
+        }
+        return out
+    }
+    /// Recovery time constant: learned on this phone's breaks, else fitted on the recorded shifts' real breaks.
+    var recovery: (tau: Double, breaks: Int)? {
+        if let t = recoveryTau, recoveryBreaks > 0 { return (t, recoveryBreaks) }
+        let fits = history.flatMap(\.breakRuns).compactMap { run -> Double? in
+            run.count >= 2 ? RecoveryFit.fit(run)?.tau : nil
+        }
+        guard !fits.isEmpty else { return nil }
+        return (fits.reduce(0, +) / Double(fits.count), fits.count)
+    }
     var alertsLog: [AlertEntry] { (shift?.alerts_log ?? []).reversed() + history.flatMap(\.alerts) }
 
     /// Next break in minutes, counting down between minute updates; only moves down within a work block.
@@ -118,11 +177,19 @@ final class Store {
     }
 
     /// Recovery fit for the current break, using the learned time constant as the prior.
-    var recoveryFit: RecoveryFit? { RecoveryFit.fit(model.breakHR, priorTau: recoveryTau ?? 3) }
+    var recoveryFit: RecoveryFit? { RecoveryFit.fit(model.breakHR, priorTau: recovery?.tau ?? 3) }
+    /// Minutes until cleared: the recovery fit, and for a cool-down never before 10 minutes.
     var clearedIn: Double? {
-        guard isBreak, let fit = recoveryFit else { return nil }
-        if (model.breakHR.last ?? 999) < Strain.clearedHR { return 0 }
-        return max(0.5, fit.clearedAt() - Double(model.breakHR.count))
+        guard isBreak else { return nil }
+        let n = Double(model.breakHR.count)
+        let least = (isCoolDown ? 10 : 2) - n
+        var byHR = 0.0
+        if let fit = recoveryFit, (model.breakHR.last ?? 999) >= Strain.clearedHR {
+            byHR = max(0.5, fit.clearedAt() - n)
+        }
+        let v = max(least, byHR)
+        if v <= 0, let server = shift?.cleared_in_min { return server }
+        return max(0, v)
     }
 
     func temp(_ c: Double) -> String { fahrenheit ? String(format: "%.1f°", c * 9 / 5 + 32) : String(format: "%.1f°", c) }
@@ -153,7 +220,7 @@ final class Store {
         if let t: Today = try? await get("/api/today" + q) {
             today = shot == "baseline" ? t.asBaseline() : t
         }
-        if let h: [PastShift] = try? await get("/api/history") { history = h }
+        if let h: [PastShift] = try? await get("/api/history") { history = h.filter { !$0.id.hasPrefix("live") } + h.filter { $0.id.hasPrefix("live") } }
         loaded = true
     }
 
@@ -198,7 +265,7 @@ final class Store {
     func send(_ obj: [String: Any]) {
         guard online, let ws, let data = try? JSONSerialization.data(withJSONObject: obj),
               let s = String(data: data, encoding: .utf8) else {
-            if obj["type"] as? String != "band", obj["hr"] == nil, obj["bbi"] == nil { outbox.append(obj) }
+            if let t = obj["type"] as? String, t != "band", t != "led" { outbox.append(obj) }
             return
         }
         ws.send(.string(s)) { _ in }
@@ -219,6 +286,7 @@ final class Store {
         } else if type == "beat" {
             if !source.relaysReadings { addBeat(ibi: obj["ibi"] as? Double ?? 0.6) }
         } else if cmd == "alert" {
+            alertFrom = obj["from"] as? String
             raiseBreakNow()
         } else if cmd == "cleared" {
             onCleared()
@@ -228,12 +296,27 @@ final class Store {
             startCallCountdown()
         } else if cmd == "pair" {
             withAnimation(S.spring) { pairingDemo = true }
+        } else if cmd == "source" {
+            setBackup(obj["use"] as? String == "backup")
         }
+    }
+
+    func setBackup(_ on: Bool) {
+        let wanted = on || sdk == nil
+        guard wanted != useBackup else { return }
+        let recording = source.status.recording
+        if recording { source.stopRecording() }
+        useBackup = wanted
+        band = source.status
+        if recording { source.startRecording() }
     }
 
     private func apply(_ st: ShiftState) {
         let was = shift?.shift_state
         shift = st
+        if let b = st.band_source { setBackup(b == "backup") }
+        if !bandLive { breathing = st.breathing; spo2 = st.spo2 }
+        if st.shift_state == "alert" { alertFrom = st.break_from == "lead" ? "lead" : alertFrom } else if st.shift_state != "break" { alertFrom = nil }
         recvAt = Date()
         var m = model
         m.load(path: st.path, stripes: st.stripes)
@@ -242,16 +325,24 @@ final class Store {
         if st.shift_state != "off", was == nil || was == "off" {
             withAnimation(S.spring) { tab = .shift }
             activity.start(worker: "You")
+            beginSeconds(at: st)
         }
         if st.shift_state == "off", let w = was, w != "off" {
             activity.end()
             alarm = nil
+            secTimer?.invalidate(); secTimer = nil
             Task { await refresh() }
         }
         if st.shift_state == "alert" { raiseBreakNow() }
         if st.shift_state != "alert", case .breakNow = alarm { withAnimation(S.spring) { alarm = nil } }
         if let mnow = st.minute, mnow != lastMinute {
             lastMinute = mnow
+            if secs.isEmpty || secTimer == nil { beginSeconds(at: st) }
+            // amber: a break is under 2 minutes away (once per work block)
+            if st.shift_state == "working", let nb = model.nextBreak.next, nb < 2, softWarned != model.blockStart {
+                softWarned = model.blockStart
+                Task { await source.light(.soon) }
+            }
             if st.shift_state == "working" { UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.4) }
             // heart rate still rising during an unanswered alert: escalate to the call
             if case .breakNow(let since) = alarm, model.hr.count >= 3,
@@ -284,27 +375,78 @@ final class Store {
 
     private func relay(_ r: BandReading) {
         if let b = r.bbiMs { addBeat(ibi: b / 1000); send(["bbi": b, "t": r.epochSec]) }
+        if let v = r.rr { breathing = v; send(["t": r.epochSec, "rr": v]) }
+        if let v = r.spo2 { spo2 = v; send(["t": r.epochSec, "spo2": v]) }
+        if let v = r.hrv { send(["t": r.epochSec, "hrv": v]) }
         if let hr = r.hr {
-            var o: [String: Any] = ["t": r.epochSec, "hr": hr]
-            if let v = r.hrv { o["hrv"] = v }
-            if let v = r.rr { o["rr"] = v }
-            send(o)
+            lastBandHR = (r.epochSec, hr)
+            send(["t": r.epochSec, "hr": hr])
         }
+    }
+
+    // MARK: per-second recording
+    /// Starts the 1 Hz recorder. Shift time = the last minute the server confirmed, plus the time since,
+    /// at the shift's rate. Core between minute updates: one provisional filter step toward this
+    /// minute's average heart rate so far (the minute update replaces it; alerts use minute data only).
+    private func beginSeconds(at st: ShiftState) {
+        if shiftStartEpoch == nil { shiftStartEpoch = Date().timeIntervalSince1970 - (st.minute ?? 0) * 60 / max(1, st.rate) }
+        guard secTimer == nil else { return }
+        secTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tickSecond() }
+        }
+    }
+
+    private func tickSecond() {
+        guard onShift, let s = shift, let m0 = model.minutes.last, let last = model.estimates.last else { return }
+        let rate = max(1, s.rate)
+        let frac = min(0.999, Date().timeIntervalSince(recvAt) * rate / 60)
+        let t = m0 + frac
+        let hr: Double
+        if bandLive, let b = lastBandHR, Date().timeIntervalSince1970 - b.t < 10 { hr = b.hr }
+        else if !beats.isEmpty, CACurrentMediaTime() - (beats.last ?? 0) < 5 { hr = 60 / max(0.3, lastIbi) }
+        else { hr = model.hrNow ?? 0 }
+        guard hr > 0 else { return }
+        let inMinute = secs.filter { $0.t > m0 }.map(\.hr) + [hr]
+        let avg = inMinute.reduce(0, +) / Double(inMinute.count)
+        let (next, _) = CoreTemp.step(ct: last.core, v: last.v, hr: avg)
+        let core = last.core + (next - last.core) * frac
+        if let p = secs.last, p.t >= t { return }
+        secs.append(SecPoint(t: t, hr: hr, core: core, rest: isBreak))
+        if secs.count > 6 * 3600 { secs.removeFirst(secs.count - 6 * 3600) }
     }
 
     // MARK: shift
     func startShift() {
         if ws == nil { connect() }
+        secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil
         send(["type": "profile", "age": age])
         send(["type": "start"])
-        source.start()
+        source.startRecording()
         withAnimation(S.spring) { tab = .shift }
     }
 
     func endShift() {
-        source.stop()
+        let rec = ShiftSummary(model: model, start: shiftStartEpoch.map { Date(timeIntervalSince1970: $0) } ?? .now,
+                               end: .now, alerts: shift?.alerts_log ?? [])
+        source.stopRecording()
         send(["type": "stop"])
         activity.end()
+        secTimer?.invalidate(); secTimer = nil
+        guard model.minutes.count >= 1 else { return }
+        withAnimation(S.spring) { summary = rec }
+        // History keeps recorded shifts only: a shift from the band, not the backup stream
+        if bandLive, rec.minutes >= 1 {
+            localShifts.insert(rec.asPastShift, at: 0)
+            if let data = try? JSONEncoder().encode(localShifts) { d.set(data, forKey: "localShifts") }
+        }
+    }
+
+    /// "I feel unwell": a cool-down starts now and the crew lead is alerted.
+    func feelUnwell() {
+        cancelTimers()
+        withAnimation(S.spring) { alarm = nil }
+        send(["type": "unwell"])
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
 
     // MARK: alert -> escalation
@@ -317,7 +459,7 @@ final class Store {
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-        Task { await source.signalBreakNow() }
+        Task { await source.light(.breakNow) }
         notify(title: "Break now", body: "Find shade. Drink water.")
         pushActivity()
         cancelTimers()
@@ -344,12 +486,13 @@ final class Store {
 
     private func onCleared() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
-        Task { await source.signalCleared() }
-        // learn this person's recovery time constant from the break just finished
-        if let fit = RecoveryFit.fit(model.breakHR, priorTau: recoveryTau ?? 3), model.breakHR.count >= 2 {
-            let n = Double(recoveryBreaks)
-            recoveryTau = ((recoveryTau ?? fit.tau) * n + fit.tau) / (n + 1)
-            recoveryBreaks += 1
+        Task { await source.light(.cleared) }
+        // learn this person's recovery time constant from the break just finished (seeded by the recorded breaks)
+        if let fit = RecoveryFit.fit(model.breakHR, priorTau: recovery?.tau ?? 3), model.breakHR.count >= 2 {
+            let prior = recovery
+            let n = Double(prior?.breaks ?? 0)
+            recoveryTau = ((prior?.tau ?? fit.tau) * n + fit.tau) / (n + 1)
+            recoveryBreaks = (prior?.breaks ?? 0) + 1
         }
         notify(title: "Cleared", body: "Heart rate under 110. Back to work when ready.")
         pushActivity()
@@ -424,13 +567,27 @@ final class Store {
     }
 
     // MARK: band
-    func signInBand() {
-        Task {
-            guard let t: SDKToken = try? await post("/api/sdk-token", [:]), let tok = t.sdk_token, let org = t.organization_id else {
-                band.pairing = "Sign-in unavailable"; return
+    /// Sign in to the band SDK (register-or-login) with this phone's stable id; a fresh token every call.
+    func signInBand() async -> Bool {
+        guard let sdk else { return true }
+        if sdk.status.signedIn { return true }
+        do {
+            try await sdk.signIn(userId: Keychain.userId) { [weak self] in
+                guard let self else { throw URLError(.cancelled) }
+                return try await self.post("/sdk/token", [:])
             }
-            do { try await source.signIn(organizationId: org, sdkToken: tok, userId: t.user_id ?? "") }
-            catch { band.pairing = "Sign-in failed" }
+            return true
+        } catch {
+            NSLog("siesta band: sign-in failed: \(error)")
+            band.step = .failed(.signIn)
+            return false
+        }
+    }
+
+    func pairBand() {
+        Task { @MainActor in
+            guard await signInBand() else { return }
+            source.beginPairing()
         }
     }
 }
@@ -441,5 +598,56 @@ extension Today {
         var t = self
         t.score = nil; t.word = nil; t.nights = 1; t.nights_needed = 2; t.history = Array(history.suffix(1)); t.blocks = []; t.drivers = []
         return t
+    }
+}
+
+/// A stable random id for the band SDK (`client_sdk_user_id`), kept in the Keychain.
+enum Keychain {
+    static var userId: String {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "vl.Siesta",
+                                kSecAttrAccount as String: "sdkUserId", kSecReturnData as String: true]
+        var out: CFTypeRef?
+        if SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, let s = String(data: d, encoding: .utf8) {
+            return s
+        }
+        let id = "siesta-" + UUID().uuidString.lowercased()
+        let add: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "vl.Siesta",
+                                  kSecAttrAccount as String: "sdkUserId", kSecValueData as String: Data(id.utf8),
+                                  kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        SecItemAdd(add as CFDictionary, nil)
+        return id
+    }
+}
+
+struct SecPoint: Equatable { var t: Double; var hr: Double; var core: Double; var rest: Bool }
+
+/// What End shift shows, and what History keeps.
+struct ShiftSummary: Equatable, Identifiable {
+    var id: Date { start }
+    var start: Date
+    var end: Date
+    var minutes: Int
+    var peak: Double
+    var breaks: Int
+    var nearLimit: Int        // minutes with core (est.) within 0.3 C of 38.0, or heart rate over the limit
+    var stripes: [Stripe]
+    var rows: [[Double]]
+    var alerts: [AlertEntry]
+
+    init(model m: ShiftModel, start: Date, end: Date, alerts: [AlertEntry]) {
+        self.start = start; self.end = end
+        minutes = max(m.minutes.count, Int(end.timeIntervalSince(start) / 60))
+        peak = m.strain.max() ?? 0
+        breaks = m.rest.enumerated().filter { $0.element && ($0.offset == 0 || !m.rest[$0.offset - 1]) }.count
+        nearLimit = zip(m.core, m.hr).filter { $0.0 >= Strain.coreLimit - 0.3 || $0.1 > Double(m.hrLimit) }.count
+        stripes = m.stripes
+        rows = m.minutes.indices.map { i in [m.minutes[i], m.hr[i], m.core[i], m.strain[i], m.rest[i] ? 1 : 0] }
+        self.alerts = alerts
+    }
+
+    var asPastShift: PastShift {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return PastShift(id: "phone\(Int(start.timeIntervalSince1970))", start: f.string(from: start), end: f.string(from: end),
+                         minutes: minutes, peak_strain: (peak * 10).rounded() / 10, breaks: breaks, alerts: alerts, rows: rows)
     }
 }
