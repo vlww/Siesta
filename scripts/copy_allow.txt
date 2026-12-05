@@ -1,0 +1,4 @@
+# Alert and call text: allowed over 6 words (scripts/copy_lint.py matches substrings).
+This is Siesta, a heat safety app.
+has not responded to a heat break alert
+may have collapsed during work

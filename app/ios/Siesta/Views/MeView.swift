@@ -10,24 +10,22 @@ struct MeView: View {
             VStack(alignment: .leading, spacing: 26) {
                 Text("Me").font(S.num(34, relativeTo: .largeTitle)).foregroundStyle(S.bone).padding(.top, 8)
 
-                // recovery is the hero: the number Siesta learned about you
-                VStack(alignment: .leading, spacing: -4) {
-                    Caption("Your recovery")
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(store.recoveryTau.map { String(format: "%.1f", $0) } ?? "–").font(S.num(72)).foregroundStyle(S.shade)
-                        Text("min").font(S.num(26)).foregroundStyle(S.muted)
+                // recovery is the hero: the number Siesta learned about you (hidden until there is one)
+                if let r = store.recovery {
+                    VStack(alignment: .leading, spacing: -4) {
+                        Caption("Your recovery")
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(String(format: "%.1f", r.tau)).font(S.num(72)).foregroundStyle(S.shade)
+                            Text("min").font(S.num(26)).foregroundStyle(S.muted)
+                        }
+                        Caption("From \(r.breaks) real break\(r.breaks == 1 ? "" : "s")").padding(.top, 6)
                     }
-                    Text(store.recoveryTau == nil
-                         ? "Siesta learns how fast your heart rate drops on breaks. Take one to see yours."
-                         : "How fast your heart rate falls on a break, learned from \(store.recoveryBreaks) break\(store.recoveryBreaks == 1 ? "" : "s"). Lower is faster.")
-                        .font(S.label).foregroundStyle(S.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
                 }
 
                 section("Band") {
                     row("Status", store.band.connected ? "Connected" : store.band.paired ? "Paired" : "Not paired",
                         store.band.connected ? S.shade : S.muted)
-                    row("Battery", store.band.battery.map { "\($0)%" } ?? "–")
-                    row("Source", store.band.available ? "Sensor Bio SDK" : "Sample shifts (no SDK in this build)")
+                    if let b = store.band.battery { row("Battery", "\(b)%", b < 20 ? S.amber : S.bone) }
                     Button { pairing = true } label: {
                         Text(store.band.paired ? "Pair again" : "Pair band").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
                     }
@@ -40,7 +38,6 @@ struct MeView: View {
                     .padding(.vertical, 6)
                     Rule()
                     row("Heart-rate limit", "\(store.hrLimit) bpm")
-                    Caption("180 − your age. Two minutes over it triggers a break.").padding(.bottom, 8)
                     Rule()
                     DatePicker("First day in the heat", selection: $store.firstHeatDay, in: ...Date.now, displayedComponents: .date)
                         .font(S.body).foregroundStyle(S.bone).padding(.vertical, 6)
@@ -58,7 +55,7 @@ struct MeView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your crew lead sees: readiness level, live strain, alerts.").font(S.strong).foregroundStyle(S.bone)
+                    Text("Crew lead sees: readiness, strain, alerts.").font(S.strong).foregroundStyle(S.bone)
                     Text("Never: sleep details.").font(S.strong).foregroundStyle(S.shade)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)

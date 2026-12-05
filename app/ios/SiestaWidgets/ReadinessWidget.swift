@@ -57,7 +57,7 @@ struct ReadinessWidgetView: View {
                                             startAngle: .degrees(0), endAngle: .degrees(max(1, 360 * Double(s) / 100))),
                             style: StrokeStyle(lineWidth: 8, lineCap: .butt))
                     .rotationEffect(.degrees(-90))
-                Text(entry.score.map(String.init) ?? "–").font(W.num(40)).foregroundStyle(W.bone)
+                Text(entry.score.map(String.init) ?? "").font(W.num(40)).foregroundStyle(W.bone)
             }
             .padding(4)
             Text(entry.score.map(W.word) ?? "Heat readiness").font(W.text(13, "SemiBold")).foregroundStyle(s < 55 ? W.ember : W.readiness(s))

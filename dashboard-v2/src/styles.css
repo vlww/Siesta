@@ -161,3 +161,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .plan-split { font: 800 22px/1 var(--display); }
 @media (max-width: 1600px) { .risk.plan { width: 520px; } }
 .risk.plan > * { flex: none; }
+
+/* v3.1: crew lead sends a break */
+.send-break { font: 600 16px/1 var(--body, system-ui); color: #110807; background: #f3e9df; border: 0; border-radius: 8px;
+  padding: 10px 16px; margin-left: 14px; cursor: pointer; }
+.send-break:hover { background: #fff; }
+.sent { color: #e0401c; font-weight: 600; margin-left: 14px; }
+.hero-num.steady { font-size: 0.45em; color: #8db7b9; }

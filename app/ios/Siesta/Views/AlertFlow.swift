@@ -7,10 +7,10 @@ struct AlarmView: View {
         switch alarm {
         case .breakNow: BreakNowView()
         case .callCountdown(let s): CountdownView(title: "Calling \(store.contact) in \(s)…", seconds: s, total: 10,
-                                                  text: "You haven't answered the break alert and your heart rate is still climbing.",
+                                                  text: "No answer, heart rate still climbing.",
                                                   primary: ("Cancel", store.cancelCall), secondary: nil)
         case .areYouOK(let s): CountdownView(title: "Are you OK?", seconds: s, total: 30,
-                                             text: "Your phone felt a hard impact, then no movement. Siesta calls \(store.contact) when this reaches zero.",
+                                             text: "Hard fall, then no movement.",
                                              primary: ("I'm OK", store.imOK), secondary: ("Call now", { Task { await store.callForHelp() } }))
         case .calling(let msg, let placed): CallingView(message: msg, placed: placed)
         }
@@ -27,7 +27,7 @@ struct BreakNowView: View {
         let m = store.model
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Caption("Band buzzing red", color: S.bone.opacity(0.8))
+                Caption(store.alertFrom == "lead" ? "From \(store.crewLead)" : "Band buzzing red", color: S.bone.opacity(0.8))
                 Spacer()
                 Text(Date.now.formatted(date: .omitted, time: .shortened)).font(S.label).foregroundStyle(S.bone.opacity(0.8))
             }
@@ -45,14 +45,18 @@ struct BreakNowView: View {
             .frame(maxWidth: .infinity)
             Spacer(minLength: 20)
             Text("Break now").font(S.num(64, relativeTo: .largeTitle)).foregroundStyle(S.bone)
+            Text(store.isCoolDown ? "Cool-down · 10 min" : "Reset · until cleared")
+                .font(S.text(15, .semibold)).foregroundStyle(S.bone.opacity(0.75)).padding(.bottom, 4)
             Text(reason).font(S.text(19, .medium, relativeTo: .title3)).foregroundStyle(S.bone.opacity(0.9))
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 28) {
-                stat(m.coreNow.map(store.temp) ?? "–", "core temp, est.")
-                stat(m.hrNow.map { "\(Int($0))" } ?? "–", "bpm")
-                stat(m.strainNow.map { String(format: "%.1f", $0) } ?? "–", "strain")
+            if let c = m.coreNow, let h = m.hrNow, let st = m.strainNow {
+                HStack(spacing: 28) {
+                    stat(store.temp(c), "core temp, est.")
+                    stat("\(Int(h))", "bpm")
+                    stat(String(format: "%.1f", st), "strain")
+                }
+                .padding(.top, 22)
             }
-            .padding(.top, 22)
             Spacer(minLength: 20)
             if store.leadNotified {
                 HStack(spacing: 10) {
@@ -63,7 +67,7 @@ struct BreakNowView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             PrimaryButton(title: "Taking a break", bg: S.bone, fg: S.deep) { store.takeBreak() }
-            Text("Find shade. Drink water. Siesta tells you when you're cleared.")
+            Text("Find shade. Drink water.")
                 .font(S.label).foregroundStyle(S.bone.opacity(0.8)).frame(maxWidth: .infinity).padding(.top, 10)
         }
         .padding(24)
@@ -73,11 +77,13 @@ struct BreakNowView: View {
     }
 
     private var reason: String {
+        if store.alertFrom == "lead" { return "Break from crew lead" }
         let r = store.shift?.alerts_log?.last?.reason ?? "Core temp rising"
         switch r {
-        case "Heart rate high": return "Heart rate has been over \(store.hrLimit) for 2 minutes."
-        case "Planned break": return "Planned break. Your work block is up."
-        default: return "Core temp (est.) is on track to pass \(store.temp(Strain.coreLimit)) within 5 minutes."
+        case "Heart rate high": return "Heart rate over \(store.hrLimit)"
+        case "Required break": return "Required break"
+        case "Core temp near limit", "Core temp at limit": return "Core temp near \(store.temp(Strain.coreLimit))"
+        default: return "Core temp heading for \(store.temp(Strain.coreLimit))"
         }
     }
 
@@ -127,7 +133,7 @@ struct CallingView: View {
     let placed: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Caption(placed ? "Automated call placed" : message.isEmpty ? "Dialing" : "Not a real call · Twilio not set up", color: S.muted)
+            Caption(placed ? "Automated call placed" : message.isEmpty ? "Dialing" : "Not a real call", color: S.muted)
             Text("Calling \(store.contact)").font(S.num(46, relativeTo: .largeTitle)).foregroundStyle(S.bone)
             if !message.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -142,7 +148,6 @@ struct CallingView: View {
             Spacer()
             CallerRings(initial: String(store.contact.prefix(1))).frame(maxWidth: .infinity)
             Spacer()
-            Caption("Crew lead \(store.crewLead) sees this on the console.").frame(maxWidth: .infinity)
             PrimaryButton(title: "End", bg: S.surface, fg: S.bone) { store.endCall() }
         }
         .padding(24)
@@ -161,7 +166,7 @@ struct BreakView: View {
         let cleared = store.justCleared
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Caption(cleared ? "Band glowing green" : "On break · \(hrs.count) min", color: cleared ? S.shade : S.muted)
+                Caption(cleared ? "Band glowing green" : "\(store.isCoolDown ? "Cool-down" : "Reset") · \(hrs.count) min", color: cleared ? S.shade : S.muted)
                 Spacer()
             }
             if cleared {
@@ -174,7 +179,7 @@ struct BreakView: View {
                     }
                     .frame(width: 124, height: 124)
                     Text("Cleared").font(S.num(52, relativeTo: .largeTitle)).foregroundStyle(S.shade)
-                    Text("Heart rate is under 110. Back to work when you're ready.").font(S.body).foregroundStyle(S.muted)
+                    Text("Heart rate under 110").font(S.body).foregroundStyle(S.muted)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
@@ -191,18 +196,20 @@ struct BreakView: View {
                     } else {
                         Text("Stay in the shade").font(S.num(44, relativeTo: .largeTitle)).foregroundStyle(S.bone)
                     }
-                    Caption(store.recoveryFit.map { "Your heart rate is falling on a \(String(format: "%.1f", $0.tau))-minute curve" } ?? "Reading your recovery")
+                    BreakChecks().padding(.top, 18)
                 }
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(hrs.last.map { "\(Int($0))" } ?? "–").font(S.num(44)).foregroundStyle(cleared ? S.shade : S.bone)
-                Caption("bpm now")
+                if let h = hrs.last {
+                    Text("\(Int(h))").font(S.num(44)).foregroundStyle(cleared ? S.shade : S.bone)
+                    Caption("bpm now")
+                }
                 Spacer()
             }
             RecoveryChart(hrs: hrs, fit: store.recoveryFit).frame(height: cleared ? 150 : 190)
             HStack(spacing: 12) {
                 Image(systemName: "drop.fill").foregroundStyle(S.shade)
-                Text(cleared ? "Drink a cup of water before you go back." : "Sip water. About a cup every 15 minutes in the heat.")
+                Text(cleared ? "Drink a cup of water." : "Sip a cup of water.")
                     .font(S.body).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
             }
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
@@ -210,8 +217,6 @@ struct BreakView: View {
             Spacer(minLength: 0)
             if cleared {
                 PrimaryButton(title: "Back to work", bg: S.shade, fg: S.bg) { store.backToWork() }
-            } else {
-                Caption("Dashed line: Siesta's fit of your recovery, drawn ahead.").frame(maxWidth: .infinity)
             }
         }
         .padding(24)
@@ -239,5 +244,28 @@ struct CallerRings: View {
         .padding(50)
         .onAppear { go = true }
         .accessibilityHidden(true)
+    }
+}
+
+/// What ends this break: a reset needs 2 min and HR under 110; a cool-down 10 min, HR under 110, core falling.
+struct BreakChecks: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        let n = store.model.breakHR.count
+        let hrOK = (store.model.breakHR.last ?? 999) < Strain.clearedHR
+        let core = store.model.core
+        let falling = core.count >= 2 && core[core.count - 1] <= core[core.count - 2]
+        let least = store.isCoolDown ? 10 : 2
+        HStack(spacing: 16) {
+            check("\(min(n, least))/\(least) min", n >= least)
+            check("HR < 110", hrOK)
+            if store.isCoolDown { check("Core falling", falling) }
+        }
+    }
+    private func check(_ t: String, _ ok: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: ok ? "checkmark.circle.fill" : "circle").foregroundStyle(ok ? S.shade : S.muted)
+            Text(t).font(S.text(14, .medium)).foregroundStyle(ok ? S.bone : S.muted)
+        }
     }
 }

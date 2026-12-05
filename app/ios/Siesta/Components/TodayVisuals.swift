@@ -30,7 +30,7 @@ struct WhyChip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Caption(signal.short)
-            Text(value.map(signal.format) ?? "–").font(S.num(22, relativeTo: .title3)).foregroundStyle(worse ? S.orange : S.bone)
+            Text(value.map(signal.format) ?? "No data").font(S.num(22, relativeTo: .title3)).foregroundStyle(worse ? S.orange : S.bone)
                 .lineLimit(1).minimumScaleFactor(0.7)
             // track centred on normal: the dot sits left (worse) or right (better)
             GeometryReader { g in
@@ -99,7 +99,6 @@ struct WhySheet: View {
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day()).font(S.label).foregroundStyle(S.muted) } }
             .frame(height: 230)
-            Caption("\(pts.count) nights from your band. Shaded: your normal.")
             Spacer(minLength: 0)
         }
         .padding(22)
@@ -110,7 +109,7 @@ struct WhySheet: View {
 
     private func explain(_ v: Double, _ n: Double) -> String {
         let pct = n > 0 ? abs(v - n) / n * 100 : 0
-        if pct < 4 { return "Last night: \(signal.format(v)), right at your normal." }
+        if pct < 4 { return "Last night \(signal.format(v)), at normal" }
         let dir = v > n ? "above" : "below"
         let bad = signal.higherIsBetter ? v < n : v > n
         return "Last night: \(signal.format(v)), \(Int(pct.rounded()))% \(dir) your normal. " + (bad ? "That lowers today's readiness." : "That helps today's readiness.")
@@ -183,7 +182,7 @@ struct HeatCurve: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(dangerFrom.map { "Heat index by hour. For you, danger from \(Fmt.hour($0))" } ?? "Heat index by hour, no danger window today")
+        .accessibilityLabel(dangerFrom.map { "Heat by hour, danger from \(Fmt.hour($0))" } ?? "Heat by hour, no danger today")
     }
 }
 
@@ -198,10 +197,11 @@ struct PlanTimeline: View {
                 let x = { (m: Int) in g.size.width * CGFloat(m - start) / CGFloat(max(1, end - start)) }
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
+                        let rest = b.kind == "reset" || b.kind == "cooldown" || b.kind == "rest"
                         Rectangle()
-                            .fill(b.kind == "rest" ? S.shade : Self.zoneColor(b.zone))
-                            .frame(width: max(1, x(b.end) - x(b.start) - 1.5), height: b.kind == "rest" ? 16 : 26)
-                            .offset(x: x(b.start), y: b.kind == "rest" ? 5 : 0)
+                            .fill(b.kind == "cooldown" ? S.shade : rest ? S.shade.opacity(0.6) : Self.zoneColor(b.zone))
+                            .frame(width: max(rest ? 2 : 1, x(b.end) - x(b.start) - (rest ? 0 : 1.5)), height: b.kind == "cooldown" ? 26 : rest ? 16 : 26)
+                            .offset(x: x(b.start), y: rest && b.kind != "cooldown" ? 5 : 0)
                     }
                     if let n = nowMinute, n >= start, n <= end {
                         Rectangle().fill(S.bone).frame(width: 2, height: 36).offset(x: x(n) - 1, y: -5)
@@ -218,7 +218,7 @@ struct PlanTimeline: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Plan: \(blocks.filter { $0.kind == "rest" }.count) breaks between \(Fmt.clock(minuteOfDay: start)) and \(Fmt.clock(minuteOfDay: end))")
+        .accessibilityLabel("Plan: \(blocks.filter { $0.kind != "work" }.count) breaks between \(Fmt.clock(minuteOfDay: start)) and \(Fmt.clock(minuteOfDay: end))")
     }
     static func zoneColor(_ z: String) -> Color {
         switch z { case "Extreme danger": S.crimson; case "Danger": S.ember; case "Extreme caution": S.orange; default: S.amber }
@@ -235,14 +235,14 @@ struct AcclimArc: View {
                 ArcSeg(a0: a0, a1: a1).stroke(i < day ? (i < 7 ? S.orange : S.shade) : S.rule, style: StrokeStyle(lineWidth: 9, lineCap: .butt))
             }
             VStack(spacing: -4) {
-                Text("Day \(min(day, 14))").font(S.num(30, relativeTo: .title2)).foregroundStyle(S.bone)
-                Caption("of 14 in the heat")
+                Text(day > 30 ? "30+" : "\(day)").font(S.num(30, relativeTo: .title2)).foregroundStyle(S.bone)
+                Caption(day == 1 ? "day in the heat" : "days in the heat")
             }
             .offset(y: 18)
         }
         .frame(width: 150, height: 92)
         .accessibilityElement()
-        .accessibilityLabel("Acclimatization day \(min(day, 14)) of 14")
+        .accessibilityLabel(day > 30 ? "Over 30 days in heat" : "Day \(day) in the heat")
     }
     struct ArcSeg: Shape {
         let a0: Double, a1: Double

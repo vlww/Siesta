@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Fails if a forbidden word (PRODUCT_SPEC.md section 2) appears in the built console, the console
+# Fails if a forbidden word (PRODUCT_SPEC.md section 2, plus sample/preview/SDK/July/cycling) appears in the built console, the console
 # source, or the phone app's user-facing strings. /presenter is the only exclusion.
 set -u
 cd "$(dirname "$0")/.."
-WORDS='bikes?|rides?|hoodies?|gyms?|replay[a-z]*|demos?|tests?|simulat[a-z]*|recorded|s1b|s2|s3|ectemp|psi|kalman|acgih|niosh|models?|algorithms?'
+WORDS='bikes?|rides?|hoodies?|gyms?|replay[a-z]*|demos?|tests?|simulat[a-z]*|recorded|s1b|s2|s3|ectemp|psi|kalman|acgih|niosh|models?|algorithms?|samples?|preview[a-z]*|sdk|july|cycling'
 fail=0
 
 scan() {   # scan <label> <files...>: whole-word, case-insensitive
@@ -28,12 +28,15 @@ scan "dashboard-v2/src" $src
 if [ -d app/ios/Siesta ]; then
   tmp=$(mktemp -d)
   for f in $(find app/ios/Siesta app/ios/SiestaWidgets -name '*.swift'); do
-    grep -oE '"([^"\\]|\\.)*"' "$f" | sed "s|^|$(basename "$f"): |" >> "$tmp/strings.txt"
+    grep -oE '"([^"\\]|\\.)*"' "$f" | grep -v '^"/' | sed "s|^|$(basename "$f"): |" >> "$tmp/strings.txt"   # "/paths" are not copy
   done
   find app/ios/Siesta app/ios/SiestaWidgets -name '*.plist' -o -name '*.strings' | xargs cat >> "$tmp/strings.txt" 2>/dev/null
   scan "app/ios string literals" "$tmp/strings.txt"
   rm -rf "$tmp"
 fi
+
+# 4. short copy: no user-facing string over 6 words (alert and call text allow-listed)
+python3 scripts/copy_lint.py || fail=1
 
 [ $fail -eq 0 ] && echo "check_copy: PASS" || echo "check_copy: FAIL"
 exit $fail

@@ -26,8 +26,15 @@ export type Shift = {
   checkin: boolean;
   log: LogEntry[];
   escalation?: "lead" | "calling" | null;
-  alerts_log?: { minute: number | null; reason: string; outcome: string | null; ts?: number }[];
+  alerts_log?: { minute: number | null; reason: string; outcome: string | null; ts?: number; kind?: string }[];
   cone?: [number, number, number, number][];   // [minute, core, lo, hi]
+  break_kind?: "reset" | "cooldown" | null;
+  break_from?: "lead" | "worker" | null;
+  break_min?: number | null;
+  breathing?: number | null;
+  spo2?: number | null;
+  led?: { color: string; blink: boolean };
+  band_source?: "band" | "backup";       // shown on /presenter only
   ts: number;
 };
 

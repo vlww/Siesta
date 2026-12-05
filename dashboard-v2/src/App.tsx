@@ -35,7 +35,7 @@ function usePresenterKeys(send: (m: object) => void) {
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement)?.tagName === "INPUT") return;
       const k = e.key.toLowerCase();
       if (k === "r") send({ cmd: "feed" });
-      else if (["1", "2", "3", "4"].includes(k)) send({ cmd: "speed", key: +k });
+      else if (["1", "2", "3", "4", "8"].includes(k)) send({ cmd: "speed", key: +k });
       else if (k === "b") send({ cmd: "break" });
       else if (k === "c") send({ cmd: "resume" });
       else if (k === "e") send({ cmd: "call" });          // straight to "Calling Maria in 10…"
@@ -97,7 +97,7 @@ function TopBar({ heat, online, tab, setTab, log, onLog, onHeatInfo }: {
       <div className="spacer" />
       <button className="heat" onClick={onHeatInfo} aria-label="Heat index">
         <span className="label">Heat index</span>
-        <span className="heat-now">{heat ? `${Math.round(heat.heat_index_f)}°` : "–"}</span>
+        {heat && <span className="heat-now">{`${Math.round(heat.heat_index_f)}°`}</span>}
         {heat?.hourly && <Sparkline values={heat.hourly.map((h) => h.heat_index_f)} width={150} height={40} />}
         {heat?.peak_f != null && <span className="heat-peak"><span className="label">Peak</span> {Math.round(heat.peak_f)}°</span>}
       </button>
@@ -132,7 +132,7 @@ function CrewRail({ crew, shift, nb }: { crew: Wearer[] | null; shift: Shift | n
           </div>
           <div className="row-mid">
             <span className="row-next">
-              {clearedNow(shift) ? "Back to work when ready" : status === "Alert" ? "Break now" : status === "Break" ? (shift?.cleared_in_min ? `Cleared in ~${Math.ceil(shift.cleared_in_min)} min` : "Resting")
+              {clearedNow(shift) ? "Back to work" : status === "Alert" ? (shift?.break_from === "lead" ? "Break sent" : "Break now") : status === "Break" ? (shift?.cleared_in_min ? `Cleared in ~${Math.ceil(shift.cleared_in_min)} min` : "Resting")
                 : nb != null ? `Next break ${Math.ceil(nb)} min` : ""}
             </span>
             <BandIcons shift={shift} />
@@ -195,8 +195,7 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
       <main className="main" ref={ref}>
         <div className="sel-head"><h1>Wearer 5</h1><span className="sel-status" style={{ color: C.muted }}>Off shift</span></div>
         <div className="empty-main">
-          <div className="hero-num muted-num">–</div>
-          <div className="label big">Waiting for the shift to start</div>
+          <div className="label big">Waiting for the shift</div>
         </div>
       </main>
     );
@@ -218,12 +217,14 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
         {stale != null && <span className="warn">Last reading {Math.round(stale / 60)} min ago</span>}
         {shift.band.worn === false && <span className="warn">Band off wrist</span>}
         {shift.checkin && <span className="warn ember">Checking in</span>}
+        {(st === "Working") && <button className="send-break" onClick={() => live.send({ cmd: "send_break", w: 5 })}>Send break</button>}
+        {st === "Alert" && shift.break_from === "lead" && <span className="sent">Break sent</span>}
       </div>
       <div className="hero-row">
         <Hero shift={shift} nb={nb} cleared={cleared} />
-        <Stat label="Heat strain" value={shift.strain != null ? shift.strain.toFixed(1) : "–"} unit={zoneName(shift.strain_zone)} />
-        <Stat label="Heart rate" value={shift.heart_rate != null ? String(Math.round(shift.heart_rate)) : "–"} unit="bpm" />
-        <Stat label="Core temp (est.)" value={shift.core_temp != null ? shift.core_temp.toFixed(1) + "°" : "–"} unit="C" onInfo={onCoreInfo} />
+        {shift.strain != null && <Stat label="Heat strain" value={shift.strain.toFixed(1)} unit={zoneName(shift.strain_zone)} />}
+        {shift.heart_rate != null && <Stat label="Heart rate" value={String(Math.round(shift.heart_rate))} unit="bpm" />}
+        {shift.core_temp != null && <Stat label="Core temp (est.)" value={shift.core_temp.toFixed(1) + "°"} unit="C" onInfo={onCoreInfo} />}
       </div>
       <PulseRibbon beats={live.beats} lastIbi={live.lastIbi} hr={shift.heart_rate} live={!dim && shift.band.worn !== false} height={130} />
       <div className="maps">
@@ -248,10 +249,12 @@ function Selected({ shift, nb, stale, live, onCoreInfo }: {
 function Hero({ shift, nb, cleared }: { shift: Shift; nb: number | null; cleared: boolean }) {
   const size = window.innerWidth <= 1600 || window.innerHeight <= 960 ? 170 : 200;
   if (shift.shift_state === "alert") {
+    const why = shift.break_from === "lead" ? "Sent by crew lead" : shift.alerts_log?.[shift.alerts_log.length - 1]?.reason ?? "";
     return (
       <div className="hero hero-alert">
-        <div className="label">Next break</div>
+        <div className="label">{shift.break_kind === "cooldown" ? "Cool-down" : "Reset"}</div>
         <div className="hero-word ember">Break now</div>
+        {why && <div className="label">{why}</div>}
       </div>
     );
   }
@@ -260,26 +263,27 @@ function Hero({ shift, nb, cleared }: { shift: Shift; nb: number | null; cleared
     const done = cleared || ci === 0;
     return (
       <div className="hero">
-        <div className="label">{done ? "Break" : "Cleared in"}</div>
+        <div className="label">{done ? "Break" : `${shift.break_from === "worker" ? "Unwell · " : ""}${shift.break_kind === "cooldown" ? "Cool-down" : "Reset"} · cleared in`}</div>
         <div className="hero-line">
           {done ? <div className="hero-word shade">Cleared</div>
-            : <><div className="hero-num shade">~{ci != null ? Math.ceil(ci) : "–"}</div><div className="hero-unit">min</div></>}
+            : ci != null ? <><div className="hero-num shade">~{Math.ceil(ci)}</div><div className="hero-unit">min</div></>
+            : <div className="hero-word shade">Resting</div>}
         </div>
       </div>
     );
   }
-  const total = shift.work_min ?? 25;
-  const v = nb == null ? null : Math.ceil(nb);
+  const total = 30;
+  const v = nb == null ? null : Math.min(99, Math.ceil(nb));
   const last5 = nb != null && nb <= 5;
   return (
     <div className="hero">
       <div className="label">Next break</div>
       <div className="hero-line">
         <div className="hero-ring">
-          <Ring frac={nb == null ? 0 : nb / total} size={size} color={last5 ? C.ember : C.bone} stroke={7} />
-          <div className={`hero-num in-ring ${last5 ? "ember" : ""}`}>{v ?? "–"}</div>
+          <Ring frac={nb == null ? 1 : nb / total} size={size} color={nb == null ? C.shade : last5 ? C.ember : C.bone} stroke={7} />
+          <div className={`hero-num in-ring ${last5 ? "ember" : ""} ${v == null ? "steady" : ""}`}>{v ?? "Steady"}</div>
         </div>
-        <div className="hero-unit">min</div>
+        {v != null && <div className="hero-unit">min</div>}
       </div>
     </div>
   );
@@ -297,32 +301,42 @@ function Stat({ label, value, unit, onInfo }: { label: string; value: string; un
 
 type Today = { hours: HourHeat[]; heat: { now: number; label?: string } };
 
-/** Prototype plan rule (same as readiness.py): low readiness acts like a hotter day. */
+/** Prototype plan rule (same as day_plan in the backend): low readiness acts like a hotter day; expected
+ *  resets every N min of work by zone (3 min, the learned clearing time); cool-downs (10 min) every other
+ *  break in Danger, every break in Extreme danger. */
+const RESET_EVERY: Record<string, number> = { Caution: 50, "Extreme caution": 40, Danger: 25, "Extreme danger": 20 };
 function planFor(peak: number, score: number | null, sick: boolean) {
   const eff = peak + Math.max(0, 75 - (score ?? 75)) * 0.3;
-  if (sick || eff >= 125) return { zone: "Extreme danger", work: null as number | null, rest: null as number | null };
-  if (eff >= 103) return { zone: "Danger", work: 25, rest: 15 };
-  if (eff >= 90) return { zone: "Extreme caution", work: 40, rest: 15 };
-  return { zone: "Caution", work: 50, rest: 10 };
+  const zone = eff >= 125 ? "Extreme danger" : eff >= 103 ? "Danger" : eff >= 90 ? "Extreme caution" : "Caution";
+  if (sick) return { zone: "Extreme danger", blocks: null as null | { x: number; w: number; kind: string }[], rest: 0 };
+  const blocks: { x: number; w: number; kind: string }[] = [];
+  let t = 0, n = 0;
+  while (t < 480) {
+    const w = Math.min(RESET_EVERY[zone], 480 - t);
+    blocks.push({ x: t, w, kind: "work" }); t += w;
+    if (t >= 480) break;
+    n += 1;
+    const cool = zone === "Extreme danger" || (zone === "Danger" && n % 2 === 0);
+    const r = Math.min(cool ? 10 : 3, 480 - t);
+    blocks.push({ x: t, w: r, kind: cool ? "cooldown" : "reset" }); t += r;
+  }
+  return { zone, blocks, rest: blocks.filter((b) => b.kind !== "work").reduce((a, b) => a + b.w, 0) };
 }
 const zoneColor = (z: string) => (z === "Extreme danger" ? C.crimson : z === "Danger" ? C.ember : z === "Extreme caution" ? C.orange : C.amber);
 
-function PlanBar({ work, rest, zone, width }: { work: number | null; rest: number | null; zone: string; width: number }) {
-  const total = 8 * 60;
-  if (work == null || rest == null) {
+function PlanBar({ blocks, zone, width }: { blocks: { x: number; w: number; kind: string }[] | null; zone: string; width: number }) {
+  if (blocks == null) {
     return <svg width={width} height={18}><rect width={width} height={18} fill={C.crimson} fillOpacity={0.35} />
-      <text x={8} y={14} className="axis-label" fill={C.bone}>Light duty in the shade</text></svg>;
+      <text x={8} y={14} className="axis-label" fill={C.bone}>Light duty</text></svg>;
   }
-  const blocks: { x: number; w: number; rest: boolean }[] = [];
-  for (let m = 0; m < total; m += work + rest) {
-    blocks.push({ x: m, w: Math.min(work, total - m), rest: false });
-    if (m + work < total) blocks.push({ x: m + work, w: Math.min(rest, total - m - work), rest: true });
-  }
-  const k = width / total;
+  const k = width / 480;
   return (
-    <svg width={width} height={18} role="img" aria-label={`Work ${work}, rest ${rest}`}>
-      {blocks.map((b, i) => <rect key={i} x={b.x * k} y={b.rest ? 4 : 0} width={Math.max(1, b.w * k - 1.5)} height={b.rest ? 10 : 18}
-        fill={b.rest ? C.shade : zoneColor(zone)} />)}
+    <svg width={width} height={18} role="img" aria-label={`${blocks.filter((b) => b.kind !== "work").length} breaks`}>
+      {blocks.map((b, i) => {
+        const rest = b.kind !== "work", cool = b.kind === "cooldown";
+        return <rect key={i} x={b.x * k} y={rest && !cool ? 4 : 0} width={Math.max(rest ? 2 : 1, b.w * k - (rest ? 0 : 1.5))}
+          height={rest && !cool ? 10 : 18} fill={rest ? C.shade : zoneColor(zone)} fillOpacity={rest && !cool ? 0.6 : 1} />;
+      })}
     </svg>
   );
 }
@@ -349,20 +363,19 @@ function Readiness({ wearers }: { wearers: Wearer[] | null }) {
       <aside className="risk plan" ref={aref}>
         <h2 className="sec-h">Today's heat</h2>
         {today && <HeatCurve hours={today.hours} width={asize.w - 48} height={210} />}
-        {today?.heat.label && <div className="label small">{today.heat.label}</div>}
         <h2 className="sec-h plan-h">Plans, 8 AM to 4 PM</h2>
         {peak != null && rows.map((w) => {
           const p = planFor(peak, w.score, w.sick);
           return (
             <div key={w.w} className="plan-row">
-              <span className="plan-num" style={{ color: readinessColor(w.score ?? 40) }}>{w.score ?? "–"}</span>
+              <span className="plan-num" style={{ color: readinessColor(w.score ?? 40) }}>{w.score ?? "Sick"}</span>
               <span className="plan-name">{w.label}</span>
-              <span className="plan-split" style={{ color: zoneColor(p.zone) }}>{p.work != null ? `${p.work}/${p.rest}` : "Shade"}</span>
-              <PlanBar work={p.work} rest={p.rest} zone={p.zone} width={Math.max(120, asize.w - 330)} />
+              <span className="plan-split" style={{ color: C.shade }}>{p.blocks ? `${p.rest} min` : "Shade"}</span>
+              <PlanBar blocks={p.blocks} zone={p.zone} width={Math.max(120, asize.w - 330)} />
             </div>
           );
         })}
-        <div className="label small">Work/rest minutes. Prototype rule, not an official standard.</div>
+        <div className="legend"><span><i style={{ background: C.shade, opacity: 0.6 }} />Reset</span><span><i style={{ background: C.shade }} />Cool-down</span></div>
       </aside>
     </div>
   );
@@ -401,8 +414,8 @@ function Sheet({ kind, heat, onClose }: { kind: "heat" | "core"; heat: Heat | nu
         ) : (
           <>
             <h2 className="sec-h">Core temp (est.)</h2>
-            <p>Estimated from heart rate. Not a medical reading.</p>
-            <p className="muted">38.0 °C is the limit for workers not used to heat.</p>
+            <p>Estimated from heart rate.</p>
+            <p className="muted">Limit 38.0 °C</p>
           </>
         )}
         <button className="close" onClick={onClose}>Close</button>

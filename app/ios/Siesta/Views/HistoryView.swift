@@ -9,10 +9,10 @@ struct HistoryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     Text("History").font(S.num(34, relativeTo: .largeTitle)).foregroundStyle(S.bone).padding(.top, 8)
-                    if store.history.isEmpty {
-                        StateBanner(icon: "clock", title: "No shifts yet", text: "Your shifts appear here with every minute of strain and every break.", tint: S.muted)
+                    if store.allShifts.isEmpty {
+                        StateBanner(icon: "clock", title: "No shifts yet", text: "", tint: S.muted)
                     }
-                    ForEach(Array(store.history.enumerated()), id: \.element.id) { i, s in
+                    ForEach(Array(store.allShifts.enumerated()), id: \.element.id) { i, s in
                         Button { open = s } label: { ShiftCard(shift: s) }.buttonStyle(PressStyle()).enter(Double(i) * 0.05)
                     }
                     if !store.alertsLog.isEmpty { alerts }
@@ -24,11 +24,11 @@ struct HistoryView: View {
             .navigationDestination(item: $open) { ShiftReplay(shift: $0) }
         }
         .onAppear(perform: openForShot)
-        .onChange(of: store.history.count) { openForShot() }
+        .onChange(of: store.allShifts.count) { openForShot() }
     }
 
     private func openForShot() {
-        if store.shot == "pastshift", open == nil { open = store.history.first(where: { $0.breaks > 0 }) ?? store.history.first }
+        if store.shot == "pastshift", open == nil { open = store.allShifts.first(where: { $0.breaks > 0 }) ?? store.allShifts.first }
     }
 
     private var alerts: some View {
@@ -38,7 +38,7 @@ struct HistoryView: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.reason).font(S.strong).foregroundStyle(S.bone)
-                        Caption(a.minute.map { "Minute \(Int($0))" } ?? "")
+                        if let m = a.minute { Caption("Minute \(Int(m))") }
                     }
                     Spacer()
                     Text(a.outcome ?? "Open").font(S.text(15, .medium))
@@ -58,16 +58,17 @@ struct ShiftCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(shift.startDate?.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) ?? shift.start)
                     .font(S.num(22, relativeTo: .title3)).foregroundStyle(S.bone)
-                Caption(shift.startDate?.formatted(date: .omitted, time: .shortened) ?? "")
+                if let a = shift.startDate, let b = shift.endDate {
+                    Caption("\(a.formatted(date: .omitted, time: .shortened)) – \(b.formatted(date: .omitted, time: .shortened))")
+                }
                 Spacer()
                 Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(S.muted)
             }
             ShiftStripes(stripes: shift.stripes, minCols: 1).frame(height: 44)
             HStack(spacing: 16) {
-                stat("\(shift.minutes)", "min")
-                stat(String(format: "%.1f", shift.peak_strain), "peak", S.strain(shift.peak_strain))
+                stat(Fmt.duration(shift.minutes), "")
+                stat(String(format: "%.1f", shift.peak_strain), "peak strain", S.strain(shift.peak_strain))
                 stat("\(shift.breaks)", shift.breaks == 1 ? "break" : "breaks", shift.breaks > 0 ? S.shade : S.bone)
-                if !shift.alerts.isEmpty { stat("\(shift.alerts.count)", shift.alerts.count == 1 ? "alert" : "alerts", S.orange) }
             }
         }
         .padding(16)
@@ -75,7 +76,7 @@ struct ShiftCard: View {
         .accessibilityElement(children: .combine)
     }
     private func stat(_ v: String, _ l: String, _ c: Color = S.bone) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(S.num(24)).foregroundStyle(c); Caption(l).fixedSize() }
+        HStack(alignment: .firstTextBaseline, spacing: 4) { Text(v).font(S.num(24)).foregroundStyle(c).fixedSize(); if !l.isEmpty { Caption(l).fixedSize() } }
     }
 }
 
@@ -93,7 +94,7 @@ struct ShiftReplay: View {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: -2) {
                     Text("Minute \(n - 1)").font(S.num(48)).foregroundStyle(S.bone).contentTransition(.numericText())
-                    Caption(shift.startDate.map { "Shift of \($0.formatted(.dateTime.weekday(.wide).month().day()))" } ?? "")
+                    if let d = shift.startDate { Caption(d.formatted(.dateTime.weekday(.wide).month().day().hour().minute())) }
                 }
                 VStack(spacing: 6) {
                     ShiftStripes(stripes: full.stripes, minCols: 1).frame(height: 40)
@@ -108,18 +109,19 @@ struct ShiftReplay: View {
                         .onChange(of: Int(at)) { UISelectionFeedbackGenerator().selectionChanged() }
                         .accessibilityLabel("Scrub the shift")
                 }
-                HStack(spacing: 26) {
-                    stat(m.hrNow.map { "\(Int($0))" } ?? "–", "bpm")
-                    stat(m.coreNow.map(store.temp) ?? "–", "core temp, est.", m.coreNow.map(S.core) ?? S.bone)
-                    stat(m.strainNow.map { String(format: "%.1f", $0) } ?? "–", "strain", m.strainNow.map(S.strain) ?? S.bone)
+                if let h = m.hrNow, let c = m.coreNow, let st = m.strainNow {
+                    HStack(spacing: 26) {
+                        stat("\(Int(h))", "bpm")
+                        stat(store.temp(c), "core temp, est.", S.core(c))
+                        stat(String(format: "%.1f", st), "strain", S.strain(st))
+                    }
                 }
                 if let a = shift.alerts.first(where: { Int($0.minute ?? -1) <= n - 1 && Int($0.minute ?? -1) > n - 4 }) {
-                    StateBanner(icon: "exclamationmark.triangle.fill", title: "Break now · \(a.reason)", text: a.outcome ?? "", tint: S.ember)
+                    StateBanner(icon: "exclamationmark.triangle.fill", title: "Break now · \(a.reason)", text: a.outcome ?? "No break taken", tint: S.ember)
                         .transition(.opacity)
                 }
                 StrainMap(minutes: m.minutes, core: m.core, hr: m.hr, limit: store.hrLimit, fmt: store.temp).frame(height: 230)
                 Thermometer(core: m.coreNow, cone: [], fmt: store.temp).frame(height: 150)
-                Caption("From an indoor cycling session. Core temp and strain are estimates from heart rate.")
             }
             .padding(20)
         }

@@ -494,7 +494,7 @@ final class Store {
             recoveryTau = ((prior?.tau ?? fit.tau) * n + fit.tau) / (n + 1)
             recoveryBreaks = (prior?.breaks ?? 0) + 1
         }
-        notify(title: "Cleared", body: "Heart rate under 110. Back to work when ready.")
+        notify(title: "Cleared", body: "Heart rate under 110.")
         pushActivity()
     }
 

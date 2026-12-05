@@ -20,7 +20,7 @@ struct ShiftLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text("bpm").font(W.text(13)).foregroundStyle(W.muted)
-                        Text(s.bpm.map(String.init) ?? "–").font(W.num(30)).foregroundStyle(W.bone)
+                        Text(s.bpm.map(String.init) ?? "").font(W.num(30)).foregroundStyle(W.bone)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -59,7 +59,7 @@ extension ShiftActivityAttributes.Phase {
 extension ShiftActivityAttributes.ContentState {
     var heroText: String {
         switch phase {
-        case .working: nextBreakMin.map { "\($0) min" } ?? "–"
+        case .working: nextBreakMin.map { "\($0) min" } ?? "Steady"
         case .breakNow: "Break now"
         case .onBreak: clearedInMin.map { "Cleared in \($0) min" } ?? "Resting"
         case .cleared: "Cleared"
@@ -67,9 +67,9 @@ extension ShiftActivityAttributes.ContentState {
     }
     var compactText: String {
         switch phase {
-        case .working: nextBreakMin.map { "\($0)m" } ?? "–"
+        case .working: nextBreakMin.map { "\($0)m" } ?? "OK"
         case .breakNow: "Break"
-        case .onBreak: clearedInMin.map { "\($0)m" } ?? "–"
+        case .onBreak: clearedInMin.map { "\($0)m" } ?? "Rest"
         case .cleared: "OK"
         }
     }
@@ -95,7 +95,7 @@ struct LockScreenView: View {
                     Image(systemName: "flame.fill").foregroundStyle(state.phase.color)
                     Text(state.phase.title).font(W.text(14)).foregroundStyle(W.muted)
                     Spacer()
-                    Text(state.bpm.map { "\($0)" } ?? "–").font(W.num(22)).foregroundStyle(W.bone)
+                    Text(state.bpm.map { "\($0)" } ?? "").font(W.num(22)).foregroundStyle(W.bone)
                     Text("bpm").font(W.text(13)).foregroundStyle(W.muted)
                 }
                 Text(state.heroText).font(W.num(38)).foregroundStyle(state.phase.color)

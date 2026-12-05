@@ -16,9 +16,7 @@ struct TodayView: View {
                     heat(t).enter(0.1).id("heat")
                     if !t.blocks.isEmpty { plan(t).enter(0.12).id("plan") }
                     acclim(t).enter(0.14).id("acclim")
-                    if let s = t.score { risk(t, s).enter(0.16).id("risk") }
-                    Caption("Readiness shift and work/rest splits are prototype rules, not an official standard.")
-                        .padding(.bottom, 20)
+                    if let s = t.score { risk(t, s).enter(0.16).id("risk").padding(.bottom, 20) }
                 } else {
                     loading
                 }
@@ -55,12 +53,13 @@ struct TodayView: View {
             if let s = t.score {
                 ReadinessDial(score: s, size: 210)
                 Text(t.sick ? "Sick day" : S.word(s)).font(S.num(34, relativeTo: .title)).foregroundStyle(S.readinessText(Double(s)))
-                Text(headline(t, s)).font(S.body).foregroundStyle(S.muted).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !headline(t, s).isEmpty {
+                    Text(headline(t, s)).font(S.body).foregroundStyle(S.muted).multilineTextAlignment(.center)
+                }
             } else {
                 BaselineDial(nights: t.nights, needed: t.nights_needed)
                 Text("Building your baseline").font(S.num(30, relativeTo: .title)).foregroundStyle(S.bone)
-                Text("\(t.nights_needed) night\(t.nights_needed == 1 ? "" : "s") left. Wear the band to sleep; until then, follow the standard plan below.")
+                Text("\(t.nights_needed) night\(t.nights_needed == 1 ? "" : "s") to go")
                     .font(S.body).foregroundStyle(S.muted).multilineTextAlignment(.center)
             }
         }
@@ -68,11 +67,10 @@ struct TodayView: View {
     }
 
     private func headline(_ t: Today, _ s: Int) -> String {
-        if t.sick { return "Your signals look like you're getting sick. Light duty in the shade only." }
-        guard let p = t.plan else { return "" }
-        if p.light_duty_only { return "Light duty in the shade only today." }
-        if let w = p.work_min, let r = p.rest_min { return "Work \(w) min, rest \(r) min in the shade." }
-        return ""
+        if t.sick { return "Sick day: light duty only" }
+        if t.plan?.light_duty_only == true { return "Light duty in the shade" }
+        let n = t.blocks.filter { $0.kind == "reset" || $0.kind == "cooldown" }.count
+        return n > 0 ? "About \(n) breaks today" : ""
     }
 
     // MARK: why
@@ -92,7 +90,6 @@ struct TodayView: View {
                     .buttonStyle(PressStyle())
                 }
             }
-            Caption("Last night against your own normal. Tap for 14 nights.")
         }
     }
 
@@ -107,17 +104,16 @@ struct TodayView: View {
             }
             HeatCurve(hours: t.hours, dangerFrom: t.danger_from.you).frame(height: 170)
             Text(heatLine(t)).font(S.body).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
-            if let l = t.heat.label { Caption(l) }
         }
     }
 
     private func heatLine(_ t: Today) -> String {
         if let you = t.danger_from.you {
             let gap = (t.danger_from.heat ?? you) - you
-            return gap > 0 ? "For you, danger starts at \(Fmt.hour(you)), \(gap) hour\(gap == 1 ? "" : "s") before the forecast says." : "Danger from \(Fmt.hour(you))."
+            return gap > 0 ? "For you: danger \(Fmt.hour(you)), \(gap)h early" : "Danger from \(Fmt.hour(you))"
         }
-        if let ex = t.extreme_from.you { return "Extreme caution from \(Fmt.hour(ex)) for you." }
-        return "No danger window today."
+        if let ex = t.extreme_from.you { return "Extreme caution from \(Fmt.hour(ex))" }
+        return "No danger window today"
     }
 
     // MARK: plan
@@ -126,15 +122,17 @@ struct TodayView: View {
             HStack(alignment: .firstTextBaseline) {
                 SectionTitle("Your plan")
                 Spacer()
-                if let p = t.plan, let w = p.work_min, let r = p.rest_min {
-                    Text("\(w)/\(r)").font(S.num(28)).foregroundStyle(PlanTimeline.zoneColor(p.zone))
-                    Caption("min")
-                }
+                let rest = t.blocks.filter { $0.kind == "reset" || $0.kind == "cooldown" }.reduce(0) { $0 + $1.end - $1.start }
+                Text("\(rest)").font(S.num(28)).foregroundStyle(S.shade)
+                Caption("min rest")
             }
             PlanTimeline(blocks: t.blocks, nowMinute: minuteNow)
             HStack(spacing: 14) {
                 key(PlanTimeline.zoneColor(t.plan?.zone ?? "Caution"), "Work")
-                key(S.shade, "Shade break")
+                key(S.shade.opacity(0.6), "\(t.blocks.filter { $0.kind == "reset" }.count) resets")
+                if t.blocks.contains(where: { $0.kind == "cooldown" }) {
+                    key(S.shade, "\(t.blocks.filter { $0.kind == "cooldown" }.count) cool-downs")
+                }
             }
         }
     }
@@ -154,13 +152,8 @@ struct TodayView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if day <= 7 {
                         Text("First week: highest risk").font(S.text(15, .semibold)).foregroundStyle(S.orange)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(S.orange.opacity(0.6), lineWidth: 1))
-                        Text("Most heat deaths at work happen in the first week, before the body adapts.")
-                            .font(S.label).foregroundStyle(S.muted).fixedSize(horizontal: false, vertical: true)
                     } else {
                         Text(day >= 14 ? "Acclimatized" : "Adapting").font(S.text(15, .semibold)).foregroundStyle(S.shade)
-                        Caption("Keep working in the heat to keep it.")
                     }
                 }
             }
@@ -179,16 +172,16 @@ struct TodayView: View {
             SectionTitle("Risk map")
             RiskMap(hi: t.heat.now, score: s, yesterday: t.history.dropLast().last?.score, picked: $picked)
                 .frame(height: 220)
-            Text(picked ?? "Tap a zone to see its rule. Faded dot: yesterday.")
-                .font(S.body).foregroundStyle(picked == nil ? S.muted : S.bone)
-                .contentTransition(.opacity)
+            if let picked {
+                Text(picked).font(S.body).foregroundStyle(S.bone).contentTransition(.opacity)
+            }
         }
     }
 
     private var loading: some View {
         VStack(spacing: 14) {
             BaselineDial(nights: 0, needed: 3).redacted(reason: .placeholder)
-            Caption(store.online ? "Loading today" : "Can't reach Siesta at \(store.server). Pull to retry.")
+            Caption(store.online ? "Loading today" : "Can't reach the server")
         }
         .frame(maxWidth: .infinity).padding(.top, 60)
     }
