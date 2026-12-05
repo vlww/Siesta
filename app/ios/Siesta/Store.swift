@@ -43,6 +43,8 @@ final class Store {
     var alarm: Alarm?
     var leadNotified = false
     var band = BandStatus()
+    /// The real band's status for pairing and the Me tab, whatever source drives the session.
+    var pairStatus = BandStatus()
     var beats: [Double] = []
     var lastIbi = 0.6
     var pairingDemo = false
@@ -63,6 +65,8 @@ final class Store {
     let backup = BackupBandSource()
     var source: BandSource { useBackup ? backup : (sdk ?? backup) }
     var bandLive: Bool { sdk != nil && !useBackup }
+    /// Pairing always talks to the real band (the SDK). The backup source only scripts it for screenshot runs.
+    var pairSource: BandSource { sdk ?? backup }
     /// The band's per-second series in shift minutes.
     var bandMinutes: [(t: Double, hr: Double)] {
         guard bandLive, let t0 = shiftStartEpoch else { return [] }
@@ -108,7 +112,13 @@ final class Store {
         if let s = shot, s != "welcome", s != "pair" { onboarded = true }
         for src in [sdk, backup].compactMap({ $0 }) {
             src.onStatus = { [weak self, weak src] st in
-                guard let self, let src, src === self.source else { return }
+                guard let self, let src else { return }
+                if src === self.pairSource {
+                    let wasPaired = self.pairStatus.paired
+                    self.pairStatus = st
+                    if !wasPaired && st.paired { self.claimBand() }
+                }
+                guard src === self.source else { return }
                 let old = self.band
                 self.band = st
                 if old.light != st.light { self.send(["type": "led", "color": st.light.color, "blink": st.light.blinks]) }
@@ -120,6 +130,7 @@ final class Store {
             src.onSeries = { [weak self] pts in self?.bandSeries = pts }
         }
         band = source.status
+        pairStatus = pairSource.status
         sdk?.restore()
         UserDefaults(suiteName: "group.vl.Siesta")?.set(server, forKey: "server")
     }
@@ -287,7 +298,7 @@ final class Store {
                 guard let self, task === self.ws else { return }
                 switch result {
                 case .success(.string(let text)):
-                    if !self.online { self.online = true; self.flush() }
+                    if !self.online { self.online = true; self.flush(); if self.pairStatus.paired { self.claimBand() } }
                     self.handle(text)
                     self.receive(task)
                 case .success:
@@ -627,15 +638,22 @@ final class Store {
             return true
         } catch {
             NSLog("siesta band: sign-in failed: \(error)")
-            band.step = .failed(.signIn)
+            pairStatus.step = .failed(.signIn)
             return false
         }
+    }
+
+    /// A real band is paired: tell the server the session comes from it (not the backup stream).
+    func claimBand() {
+        guard sdk != nil, !ProcessInfo.processInfo.arguments.contains("-shot") else { return }
+        send(["cmd": "band_source", "use": "band"])
+        setBackup(false)
     }
 
     func pairBand() {
         Task { @MainActor in
             guard await signInBand() else { return }
-            source.beginPairing()
+            pairSource.beginPairing()
         }
     }
 }

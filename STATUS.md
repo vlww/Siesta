@@ -136,7 +136,12 @@ minute 22 on S2, core temp matches Python every minute) · `scripts/check_copy.s
   - Shift: Start = `recordActivity("Shift")`, End = `finishCurrentRecording()`. Charts bind to `recordingHRSeries` (gaps back-filled) with live `hr`.
   - Status and chips: `worn`, `batteryLevel` and `connected` drive the off-wrist and battery banners; `hrv`, `rr` and `spo2` stream into the chips.
   - Which source: the SDK is used automatically when linked and paired. Backup only via the presenter switch.
-- **TODO (needs a human, one step): build with Xcode 26.** The 4.3.1 binary was built with Swift 6.3.3. Xcode 16.4 (Swift 6.1.2) can't read its module interface ("cannot find type 'nonisolated'"), even though the package says 16.3+. The package stays linked; the integration is gated `#if canImport(SensorBioSDK) && compiler(>=6.3)` and turns itself on under Xcode 26. Until then the build uses the backup source.
+- **Dec 5 update: the SDK now compiles in** (Xcode 27.2 / Swift 6.4.2; verified the SDK code and `SensorBioSDK.framework`
+  are in the simulator build). Pairing no longer fakes anything: it always goes to the real band (`Store.pairSource`), even
+  while the session runs on the backup stream. The scripted pairing runs only under `-shot` (screenshot automation); a build
+  without the SDK shows "Band not in this build". When a band pairs (or the phone reconnects already paired) the phone sends
+  `band_source: band`, so the session uses the real band; with no band paired, the backup stream still works.
+- ~~TODO (needs a human, one step): build with Xcode 26.~~ The 4.3.1 binary was built with Swift 6.3.3. Xcode 16.4 (Swift 6.1.2) can't read its module interface ("cannot find type 'nonisolated'"), even though the package says 16.3+. The package stays linked; the integration is gated `#if canImport(SensorBioSDK) && compiler(>=6.3)` and turns itself on under Xcode 26. Until then the build uses the backup source.
 - **LED language**: blue blink = pairing (the SDK's own); solid blue 3 s + one buzz = paired; amber = break in < 2 min; red blink + buzz = Break now; green = Cleared. Shown on the phone (`LightChip`), console and presenter.
 - **Device command values** (ranges are undocumented, so these start small; errors are caught and logged as `siesta band: light <x> ok|failed`):
   - `hapticMotor(intensity: 40, for: 1)` when paired; `hapticMotor(pulse: true, intensity: 40, for: 2)` for Break now.

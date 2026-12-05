@@ -194,7 +194,7 @@ struct PairView: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
 
     var body: some View {
-        let b = store.band
+        let b = store.pairStatus
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 6) {
                 ForEach(1...4, id: \.self) { i in Capsule().fill(i <= 1 ? S.bone : S.rule).frame(height: 3) }
@@ -209,7 +209,7 @@ struct PairView: View {
             switch b.step {
             case .paired: PrimaryButton(title: "Continue", action: finish)
             case .failed:
-                PrimaryButton(title: "Try again") { store.source.endPairing(); store.pairBand() }
+                PrimaryButton(title: "Try again") { store.pairSource.endPairing(); store.pairBand() }
                 QuietButton(title: "Skip for now", color: S.muted, action: finish)
             default: QuietButton(title: "Skip for now", color: S.muted, action: finish)
             }
@@ -278,7 +278,7 @@ struct PairView: View {
                 ForEach(b.found) { f in
                     Button {
                         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                        store.source.select(deviceId: f.id)
+                        store.pairSource.select(deviceId: f.id)
                     } label: { bandCard(f, busy: b.step == .connecting) }
                     .buttonStyle(PressStyle())
                 }
@@ -294,7 +294,7 @@ struct PairView: View {
         }
     }
 
-    private func finish() { store.source.endPairing(); store.pairingDemo = false; done() }
+    private func finish() { store.pairSource.endPairing(); store.pairingDemo = false; done() }
 
     private func bandCard(_ f: FoundBand, busy: Bool) -> some View {
         HStack(spacing: 14) {

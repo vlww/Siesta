@@ -21,7 +21,7 @@ enum PairStep: Equatable {
 /// One designed screen per `SB_PairingFailure`, plus the server-side device-link failure.
 enum PairFailure: String, Equatable {
     case bluetoothOff, scanTimeout, connectTimeout, connectionLost, notConfirmed, deviceUnavailable
-    case serialRequired, serialMismatch, signIn
+    case serialRequired, serialMismatch, signIn, noBandSupport
 
     var title: String {
         switch self {
@@ -32,6 +32,7 @@ enum PairFailure: String, Equatable {
         case .deviceUnavailable: "Band is busy"
         case .serialRequired, .serialMismatch: "Band not on your plan"
         case .signIn: "Can't sign in"
+        case .noBandSupport: "Band not in this build"
         }
     }
     var fix: String {
@@ -43,6 +44,7 @@ enum PairFailure: String, Equatable {
         case .deviceUnavailable: "Close the Sensor Bio app, retry."
         case .serialRequired, .serialMismatch: "Ask your coach or lead."
         case .signIn: "Check the server in Me, retry."
+        case .noBandSupport: "Rebuild in Xcode 26 or later."
         }
     }
     var icon: String {
@@ -53,6 +55,7 @@ enum PairFailure: String, Equatable {
         case .notConfirmed: "hand.tap"
         case .serialRequired, .serialMismatch: "lock"
         case .signIn: "person.crop.circle.badge.exclamationmark"
+        case .noBandSupport: "hammer"
         }
     }
 }
@@ -107,9 +110,11 @@ protocol BandSource: AnyObject {
     func light(_ l: BandLight) async
 }
 
-/// The backup source: no band. Pairing is a scripted search → found → paired sequence, and the shift's
-/// readings come from the server's stream. The light it would show is still reported (console + presenter).
+/// The backup source: no band; the shift's readings come from the server's stream. It never fakes a pairing:
+/// without the real band in the build, pairing says so. The scripted search → found → paired sequence runs
+/// only for automated screenshot runs (`-shot`). The light it would show is still reported (console + presenter).
 class BackupBandSource: BandSource {
+    let scripted = ProcessInfo.processInfo.arguments.contains("-shot")
     var status = BandStatus()
     var onStatus: ((BandStatus) -> Void)?
     var onReading: ((BandReading) -> Void)?
@@ -122,6 +127,7 @@ class BackupBandSource: BandSource {
 
     func beginPairing() {
         task?.cancel()
+        guard scripted else { status.step = .failed(.noBandSupport); status.light = .off; emit(); return }
         status.paired = false; status.found = []; status.step = .searching; status.light = .pairing; emit()
         task = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(1.8))

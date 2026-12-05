@@ -23,11 +23,11 @@ struct MeView: View {
                 }
 
                 section("Band") {
-                    row("Status", store.band.connected ? "Connected" : store.band.paired ? "Paired" : "Not paired",
-                        store.band.connected ? S.shade : S.muted)
-                    if let b = store.band.battery { row("Battery", "\(b)%", b < 20 ? S.amber : S.bone) }
+                    row("Status", store.pairStatus.connected ? "Connected" : store.pairStatus.paired ? "Paired" : "Not paired",
+                        store.pairStatus.connected ? S.shade : S.muted)
+                    if let b = store.pairStatus.battery { row("Battery", "\(b)%", b < 20 ? S.amber : S.bone) }
                     Button { pairing = true } label: {
-                        Text(store.band.paired ? "Pair again" : "Pair band").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
+                        Text(store.pairStatus.paired ? "Pair again" : "Pair band").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
                     }
                 }
 
