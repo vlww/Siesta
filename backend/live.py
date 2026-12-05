@@ -218,7 +218,7 @@ class Hub:
         s = self.s
         if len(s.minutes) < 3:
             return
-        rows = [[m, h, round(c, 3), round(x, 2), b] for m, h, c, x, b in zip(s.minutes, s.hr, s.core, s.strain_hist, s.on_break)]
+        rows = [[m, h, round(c, 3), round(x, 2), int(b)] for m, h, c, x, b in zip(s.minutes, s.hr, s.core, s.strain_hist, s.on_break)]
         self.finished.append({
             "id": f"live{int(s.started_at)}", "start": time.strftime("%Y-%m-%dT%H:%M", time.localtime(s.started_at)),
             "minutes": len(rows), "peak_strain": round(max(s.strain_hist), 1),

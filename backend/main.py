@@ -164,7 +164,7 @@ async def api_history():
             out.append({"id": key.lower(), "start": start, "minutes": len(rows),
                         "peak_strain": round(max((r[5] for r in rows), default=0), 1), "breaks": breaks,
                         "alerts": alerts,
-                        "rows": [[r[0], r[2], round(r[4], 3), round(r[5], 2), r[6] == "break"] for r in rows]})
+                        "rows": [[r[0], r[2], round(r[4], 3), round(r[5], 2), int(r[6] == "break")] for r in rows]})
     return out
 
 
@@ -205,7 +205,9 @@ class Emergency(BaseModel):
 
 
 def emergency_message(e: Emergency) -> str:
-    parts = ["This is Siesta, a heat safety app.", "Your contact may have collapsed during work."]
+    what = ("may have collapsed during work." if "collapse" in (e.reason or "").lower()
+            else "has not responded to a heat break alert.")
+    parts = ["This is Siesta, a heat safety app.", f"Your contact {what}"]
     if e.core_est:
         parts.append(f"Estimated core temperature about {e.core_est:.1f} degrees Celsius.")
     if e.hr:
@@ -213,7 +215,7 @@ def emergency_message(e: Emergency) -> str:
     if e.location:
         parts.append(f"Location: {e.location}.")
     if e.buddy:
-        parts.append(f"Their work buddy is {e.buddy}.")
+        parts.append(f"Their crew lead is {e.buddy}.")
     return " ".join(parts)
 
 
