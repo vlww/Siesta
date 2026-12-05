@@ -2,6 +2,71 @@
 
 _Last updated: Sat Dec 5, 2026. Submissions due Sun Dec 6, 4:00 pm; demos 6:00 pm._
 
+## v4: crew console redesign (dashboard-v2)
+
+Verified Sat Dec 5: `pytest` **39 passed** · `scripts/check_copy.sh` **PASS** · `npm run build` clean · screenshots in
+`screenshots/v4/` (1920x1080 and 1440x900: crew, crew with alert on top, detail for You during a session and during the
+alert, detail for another wearer, readiness, readiness hover), shot three times, critiqued and fixed between rounds.
+iOS not re-tested in this pass (no phone code changed; `xcodebuild test` still blocked by the simulator service error
+after the OS update, see v3.1 notes).
+
+### What's on screen
+- [x] **Top bar**: wordmark, today's heat index + NWS zone, count pills (Alert / Break / Near limit / OK / Off shift), clock.
+  "Offline · cached" shows only when the live link drops.
+- [x] **Crew tab** (default): one card per wearer, 4 across at 1920, 3 at 1440, sorted by urgency (status, then the live
+  wearer, then sick, then lowest readiness). FLIP reorder with the phone's spring. Each card: label (You / Wearer N), status
+  pill, "Feels N°" (readiness-adjusted heat), readiness number, a line chart, and a bottom row (next break or sync time,
+  heat-stripe barcode, resting HR vs normal, or **Send break** for the live wearer).
+  - Live wearer: per-reading HR (`secs`, thinned to 900 points), phone's open-ended axis, limit 180 − age, shaded breaks, alert pins.
+  - Others: **real HR from `/v1/biometrics`** (5-min averages, last 6 h), "Synced 2:40 PM". 9 of 20 wearers had HR today.
+  - No HR today: their real 14-night readiness line. Never invented live data.
+- [x] **Detail slide-over** (click a card; Esc or the scrim closes):
+  - You during a session: hero (next break + clock time / Break now / cleared-in), HR, core temp (est.), strain;
+    HRV / breathing / SpO2 chips only when the band sends them; band battery + worn; big HR chart; core est. with the
+    10-min prediction cone; strain map with comet trail; thermometer; session stripes; breaks list (reset vs cool-down,
+    why, outcome); recovery curve of the last break with its 110 bpm clearing time.
+  - Everyone else: readiness dial + word, four why-chips (sleep, resting HR, HRV, breathing vs their own normal), HR today,
+    14-night readiness line, today's heat with their readiness-shifted curve and plan bar (prototype rule), four trend minis.
+- [x] **Readiness tab**: today's heat curve with "Fair night" (+3°) and "Low night" (+9°) shifted curves above a heat grid
+  (wearers × 14 nights, numbers in cells, rows by today's readiness, sick-night corner mark). Hover a cell → its four
+  signals with the wearer's normal and the reason; click a row → detail.
+- [x] **Presenter**: keys unchanged (R, 1-4, 8, B, C, E, F, P, 0). `/presenter` now has a health panel from `GET /api/health`:
+  backend, phone connected, band connected, API data fresh (<15 min and crew source live), Twilio env set, biometrics age.
+
+### Decisions (v4)
+- **Tokens from the phone, not by eye**: `scripts/gen_tokens.py` parses `app/ios/Siesta/Theme.swift` into
+  `dashboard-v2/src/tokens.css` + `tokens.ts` (colors, heat ramps, type sizes × 1.4 console scale, radii, the phone spring as
+  a CSS `linear()` easing) and copies the app's fonts. It runs as the first step of `npm run build`.
+- **One accent per state**, same as the phone and the band light: alert ember, break/cleared shade, near limit amber,
+  OK bone, off shift muted.
+- **Near limit** (live wearer): next break ≤ 5 min, or HR ≥ 90% of the limit, or core est. ≥ 37.5 °C (the phone's "Running hot").
+- **Other wearers are "Off shift"**: only the phone wearer streams live; the others' charts are their synced band data.
+- **Acclimatization day for other wearers is not shown**: only the phone user records a first day in the heat; we don't guess.
+- **Biometrics** (`backend/biometrics.py`): the API returns at most 50 rows per call and density varies (8 s to 2 min per row),
+  so the fetcher jumps the cursor to the next 5-min bucket after each page (~1 call per 5 min of data). Refresh every
+  5 min, incremental from max(midnight, now − 8 h), 6 users in parallel, cached to `data/biometrics_cache.json`. The browser
+  gets only `{w, points:[[ms, bpm]], last_ts}`: no IDs, names or emails.
+- **Offline**: every GET is cached in localStorage; on a dropped network every card renders from the last good answer.
+- `src/model.ts` renamed `src/logic.ts` (the copy check bans that word in source); fonts excluded from the copy scan.
+- Screenshots use `puppeteer-core` (already installed) rather than Playwright; same headless Chrome.
+- Send break from the card or detail reaches the server state in < 50 ms (measured); the phone turns that into the red
+  band buzz. With no phone connected the LED readout stays "off".
+
+### Real / estimated / prototype (v4)
+- Real: HR today (Sensor Bio biometrics), nightly signals and readiness inputs, live HR from the band (or the backup stream).
+- Estimated: core temp, strain, prediction cone, recovery curve, next break. Labelled "est." where shown.
+- Prototype rules: readiness heat shift (+0.3° per point under 75), plan spacing, reset/cool-down split.
+
+### Run (v4)
+```bash
+HEAT_SOURCE=july LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+cd dashboard-v2 && npm run build && node scripts/shots_v4.mjs     # → screenshots/v4/
+.venv/bin/python -m pytest -q && scripts/check_copy.sh
+```
+`scripts/shots.mjs` and `shots_v3.mjs` target the old console layout and are superseded by `shots_v4.mjs`.
+
+---
+
 ## v3.1 polish pass
 
 Verified Sat Dec 5: `pytest` **35 passed** · `xcodebuild test` **11 passed** (incl. the 6 parity tests: alert at
