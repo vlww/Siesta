@@ -2,6 +2,95 @@
 
 _Last updated: Sat Dec 5, 2026. Submissions due Sun Dec 6, 4:00 pm; demos 6:00 pm._
 
+## v3.1 polish pass
+
+Verified Sat Dec 5: `pytest` **35 passed** · `xcodebuild test` **11 passed** (incl. the 6 parity tests: alert at
+minute 22 on S2, core temp matches Python every minute) · `scripts/check_copy.sh` **PASS** · every shot in
+`screenshots/v3/` re-taken and viewed.
+
+### What changed
+- [x] **Breaks** (`models/breaks.py`, tests in `models/tests/test_breaks.py`). Two kinds, chosen at the moment a break fires:
+  - **Reset**: ends at Cleared (HR < 110), 2 min minimum.
+  - **Cool-down**: core est. ≥ 37.7 °C (within 0.3 of 38.0) or Extreme danger heat. 10 min minimum. Ends only when cleared **and** the core estimate has stopped rising.
+  - A break is due when the validated `check_alert` fires, when core ≥ 38.0 (backstop), or when the employer floor applies (`EMPLOYER_BREAK="60/10"`, default none).
+  - Today's plan = expected resets + planned cool-downs (`B.day_plan`, reset length learned from S3 = 3 min).
+- [x] **Copy cut**: titles and values only. Heat source and band source appear only on `/presenter`. `check_copy.sh` fails on any user-facing string over 6 words (allow-list `scripts/copy_allow.txt` for alert and call text) and on sample/preview/SDK/July/cycling.
+- [x] **History**: only the three real sessions (real dates and times, below) plus shifts recorded from a real band. Each card shows start–end, duration, stripes, peak strain and breaks. Tests prove no two entries overlap (pytest + XCTest).
+- [x] **Me**: "Your recovery" seeded from S3's two real breaks (τ ≈ 3.1 min), hidden if nothing is learned. Only real-band breaks update it.
+- [x] **Acclimatization**: "30+" after 30 days.
+- [x] **Shift, open-ended**:
+  - A point every second; HR from the band, else interpolated.
+  - Core takes one provisional Kalman step per second; the filter itself stays on 1-min HR.
+  - HR, core (with cone), strain and stripes share one auto-expanding axis: span = max(1.5, 1.12·t + 0.4), ticks 1 → 5 → 15 → 30 min → 1 h.
+  - Breaks are shaded bands and alerts are pins. Pinch to zoom, drag to scrub; release springs back to live.
+  - End shift → summary (duration, peak strain, breaks, min near limit, alerts, barcode), saved to History when it came from the band.
+- [x] **Crew lead → worker**: console **Send break** → Break now on the phone ("From Sam", "Break from crew lead") + red LED + buzz. Measured 1–60 ms from click to alert state.
+- [x] **I feel unwell** (Shift): a cool-down starts at once ("Cool-down · you felt unwell") and the console shows "Wearer 5 feels unwell".
+- [x] **Breathing / SpO₂ chips** on Shift: shown only when a real band streams them (the ride exports have essentially none).
+- [x] **Presenter**: band LED, band source, heat source; "Use band" / "Use backup"; speed key `8` = ×8; compare line "Fixed plan: 15 min resting · Siesta: 10 min resting" (S3, `/api/compare`).
+- [x] **Recording**: `screenshots/v3/presenter_8x.mp4` (3:02, ×8). It runs from shift start to Break now at minute 22. Snaps `axis_020s/060s/120s/178s.png` show the axis growing from 0–2m to 0–5m to 0–15m.
+
+### Break rule: decisions and numbers
+- A bare "core within 0.3 °C → cool-down" trigger re-fired 2–3 min after every return: S2 then simulated 62 min resting, and the first alert moved from minute 22 to 20. So 37.7 °C picks the **kind** when a break fires. It is not a trigger of its own. 38.0 is a backstop trigger. The validated minute-22 alert is unchanged (it is a cool-down, reason "Core temp rising").
+- Simulated with the real recovery curve (155 → 132 → 110 → 99, then the fitted exponential):
+
+  | Ride | Siesta rest | Old fixed 25/15 rest | Notes |
+  |---|---|---|---|
+  | S1b (T-shirt) | 0 min | 0 min | Never alerts. |
+  | S2 (two hoodies) | 52 min | 15 min | First break after minute 22 at core 37.81. Never reaches 38.0 (it would at minute 27 without breaks). An honest finding: extreme work needs **more** rest, not less. |
+  | S3 (hoodies + breaks) | 10 min | 15 min | The `/presenter` compare line. |
+
+- Real session times (week-2 workout CSVs, UTC−6):
+
+  | Ride | Date | Time |
+  |---|---|---|
+  | S2 | Dec 1 | 22:29–22:59 |
+  | S3 | Dec 2 | 09:56–10:33 |
+  | S1b | Dec 2 | 14:47–15:17 |
+
+### Real band (SensorBioSDK 4.3.1)
+- **Integration** (`Band/SensorBioBandSource.swift`, behind `BandSource`), with every symbol checked against the 4.3.1 swiftinterface:
+  - Sign-in: `hydrateSession()` at launch. Then a fresh token from `POST /sdk/token` (SDKKey, else APIKey, over HTTP/2; the key never leaves the backend) → `SB_SDK.sdkCredentials` → `registerUser(userId:)`, with a stable random id kept in the Keychain.
+  - Pairing: driven by `$pairingState`, with one designed screen per `SB_PairingFailure` plus `deviceLinkFailed` (serial required/mismatch).
+  - Shift: Start = `recordActivity("Shift")`, End = `finishCurrentRecording()`. Charts bind to `recordingHRSeries` (gaps back-filled) with live `hr`.
+  - Status and chips: `worn`, `batteryLevel` and `connected` drive the off-wrist and battery banners; `hrv`, `rr` and `spo2` stream into the chips.
+  - Which source: the SDK is used automatically when linked and paired. Backup only via the presenter switch.
+- **TODO (needs a human, one step): build with Xcode 26.** The 4.3.1 binary was built with Swift 6.3.3. Xcode 16.4 (Swift 6.1.2) can't read its module interface ("cannot find type 'nonisolated'"), even though the package says 16.3+. The package stays linked; the integration is gated `#if canImport(SensorBioSDK) && compiler(>=6.3)` and turns itself on under Xcode 26. Until then the build uses the backup source.
+- **LED language**: blue blink = pairing (the SDK's own); solid blue 3 s + one buzz = paired; amber = break in < 2 min; red blink + buzz = Break now; green = Cleared. Shown on the phone (`LightChip`), console and presenter.
+- **Device command values** (ranges are undocumented, so these start small; errors are caught and logged as `siesta band: light <x> ok|failed`):
+  - `hapticMotor(intensity: 40, for: 1)` when paired; `hapticMotor(pulse: true, intensity: 40, for: 2)` for Break now.
+  - `userLED(blue, 3 s)` paired; `userLED(red+green, 120 s)` amber; `userLED(red, blink, 60 s)` Break now; `userLED(green, 10 s)` Cleared; `userLED(for: 0)` off.
+  - **Not yet run against a band**: check the Xcode console for those log lines on first use and record which values work here.
+
+### Real / estimated / simulated (v3.1)
+| | |
+|---|---|
+| **Real** | Readiness from the Sensor Bio API (live, 14 nights through Dec 4); NWS heat index (`HEAT_SOURCE=nws`); the three rides' heart rate, dates and times; History (real sessions + band shifts only); recovery τ seeded from S3's real breaks; Live Activity / Dynamic Island; haptics |
+| **Estimated** (labelled "est.") | Core temp (ECTemp); strain; the cone; "cleared in"; the per-second line between 1-min updates; break kinds and day plan (prototype rules) |
+| **Simulated** | In the simulator the shift is the recorded S2 ride streamed by the backend ("backup" source, presenter only); band pairing in backup is scripted; the call says "Not a real call" unless Twilio is set; screenshots use `HEAT_SOURCE=july` (named only on `/presenter`) |
+
+### Fixed during the v3.1 shoot
+- A cancelled escalation timer woke immediately (`try? await Task.sleep` swallows cancellation). It then escalated the **next** alert straight to "Calling Maria". It now checks `Task.isCancelled`, and timers are cancelled when the server leaves the alert state.
+- The console "Next break" floor carried over from the previous shift after a reset (showed 0 min). It is now keyed on shift minute too.
+- Other fixes:
+  - Console toasts covered the stats: only the newest is shown, and Send break sits next to the status.
+  - The unwell hero had a dangling "cleared in".
+  - The recovery chart's last x label was clipped.
+  - The Live Activity showed a bare "bpm" and an empty bar with no data.
+  - The pulse ribbon header duplicated the chart title (now "Pulse").
+  - Removed stale shots: `shift_pulse`, `shift_near`, `today_risk` (same view as `today_plan`).
+
+### Run (v3.1)
+```bash
+HEAT_SOURCE=july LIVE_SOURCE=replay .venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+.venv/bin/python -m pytest -q && scripts/check_copy.sh
+cd app/ios && xcodebuild test -project Siesta.xcodeproj -scheme Siesta -destination 'platform=iOS Simulator,name=Siesta iPhone 14'
+SIM_UDID=<iPhone 14> .venv/bin/python scripts/phone_shots_v3.py        # live flow incl. crew-lead + unwell ("tail" = just those)
+cd dashboard-v2 && npm run build && node scripts/shots_v3.mjs && node scripts/presenter_flow.mjs <15-Pro-udid>
+```
+
+---
+
 ## v3 (SPEC_V3.md): the phone app is the hero
 
 Shots: `screenshots/v3/` (phone = iPhone 14 simulator, iOS 18.6; console = 1920×1080). Each was viewed and
@@ -13,13 +102,13 @@ critiqued against the §5 checklist, fixed, and re-shot (three shoots: see "Crit
 - [x] About you (age → 180−age limit, days in the heat), emergency contact + crew lead, alert permissions (in the onboarding flow)
 - [x] Today: readiness dial animated from 0, word Ready / Take it easy / Not today: `today.png`
 - [x] Four Why chips centered on your normal → sheet with 14 nights and shaded normal: `today.png`, `why.png`
-- [x] 14-night strip, acclimatization "Day 3 of 14" arc + "First week: highest risk": `today_risk.png`
+- [x] 14-night strip, acclimatization "Day 3 of 14" arc + "First week: highest risk": `today_plan.png`
 - [x] NWS hourly heat curve with bands, dashed "For you" curve, "Danger from 10 AM": `today_heat.png`
-- [x] Plan timeline (work blocks by zone, shade breaks): `today_risk.png`
-- [x] Risk map (HI × readiness, zone edges, today's dot + yesterday's faded dot, tap → one-line rule): `today_risk.png`
+- [x] Plan timeline (work blocks by zone, shade breaks): `today_plan.png`
+- [x] Risk map (HI × readiness, zone edges, today's dot + yesterday's faded dot, tap → one-line rule): `today_plan.png`
 - [x] Shift: "Next break" hero in a ring, "Planned 2:27 AM · Strain could cut it short": `shift.png`, `shift_near_hero.png`
-- [x] Pulse ribbon with the 180−age limit line: `shift_pulse.png`
-- [x] Thermometer 36.8–39 °C with 38.0/38.5 marks and the 10-min prediction cone (±1.96√v): `shift_near.png`
+- [x] Pulse ribbon with the 180−age limit line: `shift.png`
+- [x] Thermometer 36.8–39 °C with 38.0/38.5 marks and the 10-min prediction cone (±1.96√v): `shift_charts.png`
 - [x] Strain map with comet trail; heat stripes; Start/End shift: `shift_strain.png`
 - [x] Break now: deep-red takeover, heavy haptic, band signal, time-sensitive notification, Live Activity turns red: `break_now.png`, `island_break_now.png`
 - [x] After 60 s: crew lead notified (console row + "Crew lead Sam notified" on the phone): `break_now_lead.png`, `console_alert_lead.png`
