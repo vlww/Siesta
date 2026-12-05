@@ -91,11 +91,16 @@ export function WearerCard({ c, shift, nb, heatNow, onOpen, onSendBreak }: {
     <article className={`card st-${c.status} ${c.live ? "is-live" : ""}`} onClick={onOpen} tabIndex={0}
       onKeyDown={(e) => e.key === "Enter" && onOpen()} aria-label={`${c.label}, ${STATUS[c.status].word}`}>
       <header className="card-top">
-        <span className="who">{c.label}</span>
-        <Pill status={c.status} cleared={c.cleared} />
-        <span className="spacer" />
-        {feels != null && <span className="feels"><span className="lbl">Feels</span> <b style={{ color: heatColor(feels) }}>{feels}°</b></span>}
-        <Score score={c.score} sick={c.sick} />
+        <div className="who-wrap">
+          <span className="who">{c.label}</span>
+          <Pill status={c.status} cleared={c.cleared} />
+        </div>
+        {feels != null && (
+          <div className="stat feels"><b style={{ color: heatColor(feels) }}>{feels}°</b><span className="lbl">Feels</span></div>
+        )}
+        {(c.score != null || c.sick) && (
+          <div className="stat"><Score score={c.score} sick={c.sick} /><span className="lbl">Readiness</span></div>
+        )}
       </header>
       {liveOn && shift!.shift_state === "alert" && <Ladder step={shift!.escalation ?? null} lead={shift!.break_from === "lead"} />}
       <div className="card-chart" ref={ref}>

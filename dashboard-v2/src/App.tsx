@@ -8,6 +8,7 @@ import { SkeletonCard, WearerCard } from "./ui/Card";
 import { Detail } from "./ui/Detail";
 import { HeatShift } from "./ui/HeatShift";
 import { useSize } from "./ui/useSize";
+import { PLACES, heatQuery, setSettings, useSettings, type Settings } from "./settings";
 
 type Tab = "crew" | "readiness";
 
@@ -32,10 +33,15 @@ function usePresenterKeys(send: (m: object) => void) {
 }
 
 export function App() {
+  const st = useSettings();
+  return <Console key={st.theme} st={st} />;
+}
+
+function Console({ st }: { st: Settings }) {
   const live = useShift();
   const crew = useCrew();
-  const heat = useHeat();
-  const today = useToday();
+  const heat = useHeat(heatQuery(st));
+  const today = useToday(heatQuery(st));
   const bio = useBio();
   const [tab, setTab] = useState<Tab>("crew");
   const [open, setOpen] = useState<string | null>(null);
@@ -54,7 +60,7 @@ export function App() {
 
   return (
     <div className={`app ${s?.shift_state === "alert" ? "is-alert" : ""}`}>
-      <TopBar heat={heat} today={today} counts={n} online={live.online} />
+      <TopBar heat={heat} today={today} counts={n} online={live.online} st={st} />
       <nav className="tabs">
         <button className={tab === "crew" ? "on" : ""} onClick={() => setTab("crew")}>Crew <span>{list.length}</span></button>
         <button className={tab === "readiness" ? "on" : ""} onClick={() => setTab("readiness")}>Readiness</button>
@@ -68,16 +74,23 @@ export function App() {
   );
 }
 
-function TopBar({ heat, today, counts: n, online }: { heat: Heat | null; today: Today | null; counts: Record<Status, number>; online: boolean }) {
+function TopBar({ heat, today, counts: n, online, st }: {
+  heat: Heat | null; today: Today | null; counts: Record<Status, number>; online: boolean; st: Settings;
+}) {
   const hi = heat?.heat_index_f ?? today?.heat.now ?? null;
+  const [gear, setGear] = useState(false);
+  const hot = st.heat === "hot";
   const order: Status[] = ["alert", "break", "near", "ok", "off"];
   return (
     <header className="top">
-      <img src="/brand/siesta_wordmark_white.svg" alt="Siesta" className="wordmark" />
+      <img src={st.theme === "light" ? "/brand/siesta_wordmark_crimson.svg" : "/brand/siesta_wordmark_white.svg"} alt="Siesta" className="wordmark" />
       {hi != null && (
         <div className="heat">
           <span className="heat-now" style={{ color: heatColor(hi) }}>{Math.round(hi)}°</span>
-          <span className="heat-meta"><span className="lbl">Heat index</span><b style={{ color: heatColor(hi) }}>{heatZone(hi)}</b></span>
+          <span className="heat-meta">
+            <span className={`lbl ${hot ? "hot" : ""}`}>{hot ? "Hot day" : `Heat index · ${heat?.place?.split(",")[0] ?? PLACES[st.place]?.label ?? ""}`}</span>
+            <b style={{ color: heatColor(hi) }}>{heatZone(hi)}</b>
+          </span>
         </div>
       )}
       <span className="spacer" />
@@ -90,6 +103,14 @@ function TopBar({ heat, today, counts: n, online }: { heat: Heat | null; today: 
       </div>
       {!online && <span className="offline">Offline · cached</span>}
       <div className="clock">{clock(new Date())}</div>
+      <button className={`gear ${gear ? "on" : ""}`} onClick={() => setGear((g) => !g)} aria-label="Settings">
+        <svg width="28" height="28" viewBox="-12 -12 24 24" fill="currentColor" aria-hidden>
+          {Array.from({ length: 8 }, (_, k) => <rect key={k} x={-2} y={-11} width={4} height={5} rx={1} transform={`rotate(${k * 45})`} />)}
+          <circle r={7.5} />
+          <circle r={3} fill="var(--bg)" />
+        </svg>
+      </button>
+      {gear && <SettingsPanel st={st} heat={heat} onClose={() => setGear(false)} />}
     </header>
   );
 }
@@ -207,6 +228,38 @@ function ReadinessTab({ wearers, today, onOpen }: { wearers: Wearer[] | null; to
         </div>
       )}
     </main>
+  );
+}
+
+function Seg<T extends string>({ label, value, opts, on }: { label: string; value: T; opts: [T, string][]; on: (v: T) => void }) {
+  return (
+    <div className="seg-row">
+      <div className="lbl">{label}</div>
+      <div className="seg">
+        {opts.map(([k, t]) => <button key={k} className={value === k ? "on" : ""} onClick={() => on(k)}>{t}</button>)}
+      </div>
+    </div>
+  );
+}
+
+/** Settings: heat source (live forecast or the hot-day profile), place, theme. */
+function SettingsPanel({ st, heat, onClose }: { st: Settings; heat: Heat | null; onClose: () => void }) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [onClose]);
+  return (
+    <>
+      <div className="pop-scrim" onClick={onClose} />
+      <div className="settings" role="dialog" aria-label="Settings">
+        <h2>Settings</h2>
+        <Seg label="Heat" value={st.heat} opts={[["live", "Live weather"], ["hot", "Hot day 104°"]]} on={(v) => setSettings({ heat: v })} />
+        <div className="seg-note lbl">{st.heat === "hot" ? "Typical summer afternoon, not a forecast" : heat?.source === "nws" ? "National Weather Service, hourly" : ""}</div>
+        <Seg label="Place" value={st.place} opts={Object.entries(PLACES).map(([k, p]) => [k, p.label] as [string, string])} on={(v) => setSettings({ place: v })} />
+        <Seg label="Theme" value={st.theme} opts={[["dark", "Dark"], ["light", "Light"]]} on={(v) => setSettings({ theme: v })} />
+      </div>
+    </>
   );
 }
 

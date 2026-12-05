@@ -230,30 +230,30 @@ function WearerDetail({ c, today, compact }: { c: CardT; today: Today | null; co
                 limit={wr?.hr_limit ? { v: wr.hr_limit, label: `Limit ${wr.hr_limit}` } : undefined} />
             </>
           )}
+          {!compact && (
+            <>
+              <h2 className="d-h">Today's heat <span className="lbl">{plan ? planText(plan, c.sick) : ""}</span></h2>
+              {today && <HeatShift hours={today.hours} width={w} height={300}
+                shifted={add > 0.5 ? [{ label: "Their heat", add, color: readinessColor(c.score ?? 40) }] : []}
+                plan={c.sick ? null : plan?.blocks} planZoneColor={plan ? zoneColor(plan.zone) : undefined} />}
+            </>
+          )}
           <div className="d-row">
             <div style={{ width: compact ? w : half }}>
               <h2 className="d-h">Readiness <span className="lbl">14 nights</span></h2>
               <ReadinessLine nights={nights} dates={dates} width={compact ? w : half} />
             </div>
             {!compact && (
-              <div style={{ width: half }}>
-                <h2 className="d-h">Today's heat <span className="lbl">{plan ? planText(plan, c.sick) : ""}</span></h2>
-                {today && <HeatShift hours={today.hours} width={half} height={260}
-                  shifted={add > 0.5 ? [{ label: "Their heat", add, color: readinessColor(c.score ?? 40) }] : []}
-                  plan={c.sick ? null : plan?.blocks} planZoneColor={plan ? zoneColor(plan.zone) : undefined} />}
+              <div className="trends" style={{ width: half }}>
+                {SIG.map((s) => (
+                  <div key={s.k} style={{ width: Math.floor((half - 16) / 2) }}>
+                    <h2 className="d-h">{s.label}</h2>
+                    <Trend nights={nights} k={s.k} normal={wr?.normal?.[s.k] ?? null} width={Math.floor((half - 16) / 2)} fmt={s.fmt} />
+                  </div>
+                ))}
               </div>
             )}
           </div>
-          {!compact && (
-            <div className="trends">
-              {SIG.map((s) => (
-                <div key={s.k} style={{ width: Math.floor((w - 48) / 4) }}>
-                  <h2 className="d-h">{s.label}</h2>
-                  <Trend nights={nights} k={s.k} normal={wr?.normal?.[s.k] ?? null} width={Math.floor((w - 48) / 4)} fmt={s.fmt} />
-                </div>
-              ))}
-            </div>
-          )}
         </>
       )}
     </section>

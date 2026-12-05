@@ -95,8 +95,8 @@ export function useJson<T>(url: string, everyMs = 0): T | null {
 }
 
 export const useCrew = () => useJson<Crew>("/api/crew", 5 * 60_000);
-export const useHeat = () => useJson<Heat>("/api/heat", 30 * 60_000);
-export const useToday = () => useJson<Today>("/api/today", 30 * 60_000);
+export const useHeat = (q = "") => useJson<Heat>("/api/heat" + q, 30 * 60_000);
+export const useToday = (q = "") => useJson<Today>("/api/today" + q, 30 * 60_000);
 export const useBio = () => useJson<Bio>("/api/crew/biometrics", 60_000);
 export const useHealth = () => useJson<Health>("/api/health", 5_000);
 

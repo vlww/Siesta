@@ -65,8 +65,8 @@ async def api_crew(source: str | None = Query(None, pattern="^(file|live)$")):
         raise HTTPException(503, str(e)) from e
 
 
-async def heat_for(lat: float, lon: float, preview: str | None) -> dict:
-    if preview == "july" or (preview is None and heat_source() == "july"):
+async def heat_for(lat: float, lon: float, preview: str | None, scenario: str | None = None) -> dict:
+    if scenario == "hot" or preview == "july" or (preview is None and scenario is None and heat_source() == "july"):
         return preview_july()
     try:
         return await nws_heat(lat, lon)
@@ -107,8 +107,9 @@ async def api_health():
 
 
 @app.get("/api/heat")
-async def api_heat(lat: float = DEFAULT_LAT, lon: float = DEFAULT_LON, preview: str | None = None):
-    return await heat_for(lat, lon, preview)
+async def api_heat(lat: float = DEFAULT_LAT, lon: float = DEFAULT_LON, preview: str | None = None,
+                   scenario: str | None = Query(None, pattern="^(hot|live)$")):
+    return await heat_for(lat, lon, preview, scenario)
 
 
 @app.get("/api/me")
@@ -149,9 +150,10 @@ def plan_blocks(hours: list[dict], score: int, sick: bool, start: int = 8, end: 
 
 
 @app.get("/api/today")
-async def api_today(lat: float = DEFAULT_LAT, lon: float = DEFAULT_LON, hi: float | None = None):
-    """Everything the phone's Today tab (and the widget) needs in one call."""
-    heat = await heat_for(lat, lon, None)
+async def api_today(lat: float = DEFAULT_LAT, lon: float = DEFAULT_LON, hi: float | None = None,
+                    scenario: str | None = Query(None, pattern="^(hot|live)$")):
+    """Everything the phone's Today tab (and the widget) needs in one call. scenario=hot: the hot-day profile."""
+    heat = await heat_for(lat, lon, None, scenario)
     hours = day_hours(heat)
     if hi is not None:   # manual heat index (no location): scale the day's curve so "now" = hi
         shift = hi - heat["heat_index_f"]
