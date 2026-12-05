@@ -153,7 +153,7 @@ struct WelcomeView: View {
             .clipped()
             VStack(alignment: .leading, spacing: 14) {
                 Logo(height: 44)
-                Text("How much heat can you take?")
+                Text("Heat-stroke prevention, tuned to your body.")
                     .font(S.text(20, .medium, relativeTo: .title3)).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
                 Caption("Built on the Sensor Bio band.")
                 PrimaryButton(title: "Get started", action: next).padding(.top, 14)
