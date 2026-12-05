@@ -6,99 +6,327 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		7456255430C3F88C004FCEA6 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7456255330C3F88C004FCEA6 /* WidgetKit.framework */; };
+		7456255630C3F88C004FCEA6 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7456255530C3F88C004FCEA6 /* SwiftUI.framework */; };
+		7456256730C3F88D004FCEA6 /* SiestaWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7456255130C3F88C004FCEA6 /* SiestaWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		7456253130C3F4CC004FCEA6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7456251B30C3F4CB004FCEA6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7456252230C3F4CB004FCEA6;
+			remoteInfo = Siesta;
+		};
+		7456253B30C3F4CC004FCEA6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7456251B30C3F4CB004FCEA6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7456252230C3F4CB004FCEA6;
+			remoteInfo = Siesta;
+		};
+		7456256530C3F88D004FCEA6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7456251B30C3F4CB004FCEA6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7456255030C3F88C004FCEA6;
+			remoteInfo = SiestaWidgetsExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7456256C30C3F88D004FCEA6 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7456256730C3F88D004FCEA6 /* SiestaWidgetsExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
-		A10000000000000000000001 /* Siesta.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Siesta.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7456252330C3F4CB004FCEA6 /* Siesta.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Siesta.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7456253030C3F4CC004FCEA6 /* SiestaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SiestaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7456253A30C3F4CC004FCEA6 /* SiestaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SiestaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7456255130C3F88C004FCEA6 /* SiestaWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SiestaWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7456255330C3F88C004FCEA6 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		7456255530C3F88C004FCEA6 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7456256830C3F88D004FCEA6 /* Exceptions for "SiestaWidgets" folder in "SiestaWidgetsExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 7456255030C3F88C004FCEA6 /* SiestaWidgetsExtension */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A10000000000000000000002 /* Siesta */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Siesta; sourceTree = "<group>"; };
+		7456252530C3F4CB004FCEA6 /* Siesta */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Siesta;
+			sourceTree = "<group>";
+		};
+		7456253330C3F4CC004FCEA6 /* SiestaTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SiestaTests;
+			sourceTree = "<group>";
+		};
+		7456253D30C3F4CC004FCEA6 /* SiestaUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SiestaUITests;
+			sourceTree = "<group>";
+		};
+		7456255730C3F88C004FCEA6 /* SiestaWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7456256830C3F88D004FCEA6 /* Exceptions for "SiestaWidgets" folder in "SiestaWidgetsExtension" target */,
+			);
+			path = SiestaWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		A10000000000000000000003 /* Frameworks */ = {
+		7456252030C3F4CB004FCEA6 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7456252D30C3F4CC004FCEA6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456253730C3F4CC004FCEA6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456254E30C3F88C004FCEA6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7456255630C3F88C004FCEA6 /* SwiftUI.framework in Frameworks */,
+				7456255430C3F88C004FCEA6 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		A10000000000000000000004 = {
+		7456251A30C3F4CB004FCEA6 = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000009 /* Info.plist */,
-				A10000000000000000000002 /* Siesta */,
-				A10000000000000000000005 /* Products */,
+				7456252530C3F4CB004FCEA6 /* Siesta */,
+				7456253330C3F4CC004FCEA6 /* SiestaTests */,
+				7456253D30C3F4CC004FCEA6 /* SiestaUITests */,
+				7456255730C3F88C004FCEA6 /* SiestaWidgets */,
+				7456255230C3F88C004FCEA6 /* Frameworks */,
+				7456252430C3F4CB004FCEA6 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A10000000000000000000005 /* Products */ = {
+		7456252430C3F4CB004FCEA6 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A10000000000000000000001 /* Siesta.app */,
+				7456252330C3F4CB004FCEA6 /* Siesta.app */,
+				7456253030C3F4CC004FCEA6 /* SiestaTests.xctest */,
+				7456253A30C3F4CC004FCEA6 /* SiestaUITests.xctest */,
+				7456255130C3F88C004FCEA6 /* SiestaWidgetsExtension.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		7456255230C3F88C004FCEA6 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				7456255330C3F88C004FCEA6 /* WidgetKit.framework */,
+				7456255530C3F88C004FCEA6 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A10000000000000000000006 /* Siesta */ = {
+		7456252230C3F4CB004FCEA6 /* Siesta */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A1000000000000000000000B /* Build configuration list for PBXNativeTarget "Siesta" */;
+			buildConfigurationList = 7456254430C3F4CC004FCEA6 /* Build configuration list for PBXNativeTarget "Siesta" */;
 			buildPhases = (
-				A10000000000000000000007 /* Sources */,
-				A10000000000000000000003 /* Frameworks */,
-				A10000000000000000000008 /* Resources */,
+				7456251F30C3F4CB004FCEA6 /* Sources */,
+				7456252030C3F4CB004FCEA6 /* Frameworks */,
+				7456252130C3F4CB004FCEA6 /* Resources */,
+				7456256C30C3F88D004FCEA6 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7456256630C3F88D004FCEA6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7456252530C3F4CB004FCEA6 /* Siesta */,
+			);
+			name = Siesta;
+			packageProductDependencies = (
+			);
+			productName = Siesta;
+			productReference = 7456252330C3F4CB004FCEA6 /* Siesta.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7456252F30C3F4CC004FCEA6 /* SiestaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7456254730C3F4CC004FCEA6 /* Build configuration list for PBXNativeTarget "SiestaTests" */;
+			buildPhases = (
+				7456252C30C3F4CC004FCEA6 /* Sources */,
+				7456252D30C3F4CC004FCEA6 /* Frameworks */,
+				7456252E30C3F4CC004FCEA6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7456253230C3F4CC004FCEA6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7456253330C3F4CC004FCEA6 /* SiestaTests */,
+			);
+			name = SiestaTests;
+			packageProductDependencies = (
+			);
+			productName = SiestaTests;
+			productReference = 7456253030C3F4CC004FCEA6 /* SiestaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7456253930C3F4CC004FCEA6 /* SiestaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7456254A30C3F4CC004FCEA6 /* Build configuration list for PBXNativeTarget "SiestaUITests" */;
+			buildPhases = (
+				7456253630C3F4CC004FCEA6 /* Sources */,
+				7456253730C3F4CC004FCEA6 /* Frameworks */,
+				7456253830C3F4CC004FCEA6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7456253C30C3F4CC004FCEA6 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7456253D30C3F4CC004FCEA6 /* SiestaUITests */,
+			);
+			name = SiestaUITests;
+			packageProductDependencies = (
+			);
+			productName = SiestaUITests;
+			productReference = 7456253A30C3F4CC004FCEA6 /* SiestaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		7456255030C3F88C004FCEA6 /* SiestaWidgetsExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7456256930C3F88D004FCEA6 /* Build configuration list for PBXNativeTarget "SiestaWidgetsExtension" */;
+			buildPhases = (
+				7456254D30C3F88C004FCEA6 /* Sources */,
+				7456254E30C3F88C004FCEA6 /* Frameworks */,
+				7456254F30C3F88C004FCEA6 /* Resources */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A10000000000000000000002 /* Siesta */,
+				7456255730C3F88C004FCEA6 /* SiestaWidgets */,
 			);
-			name = Siesta;
+			name = SiestaWidgetsExtension;
 			packageProductDependencies = (
 			);
-			productName = Siesta;
-			productReference = A10000000000000000000001 /* Siesta.app */;
-			productType = "com.apple.product-type.application";
+			productName = SiestaWidgetsExtension;
+			productReference = 7456255130C3F88C004FCEA6 /* SiestaWidgetsExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		A1000000000000000000000A /* Project object */ = {
+		7456251B30C3F4CB004FCEA6 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 1640;
 				LastUpgradeCheck = 1640;
+				TargetAttributes = {
+					7456252230C3F4CB004FCEA6 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					7456252F30C3F4CC004FCEA6 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 7456252230C3F4CB004FCEA6;
+					};
+					7456253930C3F4CC004FCEA6 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = 7456252230C3F4CB004FCEA6;
+					};
+					7456255030C3F88C004FCEA6 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+				};
 			};
-			buildConfigurationList = A1000000000000000000000C /* Build configuration list for PBXProject "Siesta" */;
+			buildConfigurationList = 7456251E30C3F4CB004FCEA6 /* Build configuration list for PBXProject "Siesta" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
 				Base,
 			);
-			mainGroup = A10000000000000000000004;
+			mainGroup = 7456251A30C3F4CB004FCEA6;
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
-			productRefGroup = A10000000000000000000005 /* Products */;
+			productRefGroup = 7456252430C3F4CB004FCEA6 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A10000000000000000000006 /* Siesta */,
+				7456252230C3F4CB004FCEA6 /* Siesta */,
+				7456252F30C3F4CC004FCEA6 /* SiestaTests */,
+				7456253930C3F4CC004FCEA6 /* SiestaUITests */,
+				7456255030C3F88C004FCEA6 /* SiestaWidgetsExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		A10000000000000000000008 /* Resources */ = {
+		7456252130C3F4CB004FCEA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456252E30C3F4CC004FCEA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456253830C3F4CC004FCEA6 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456254F30C3F88C004FCEA6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -108,7 +336,28 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A10000000000000000000007 /* Sources */ = {
+		7456251F30C3F4CB004FCEA6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456252C30C3F4CC004FCEA6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456253630C3F4CC004FCEA6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7456254D30C3F88C004FCEA6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -117,16 +366,82 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		7456253230C3F4CC004FCEA6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7456252230C3F4CB004FCEA6 /* Siesta */;
+			targetProxy = 7456253130C3F4CC004FCEA6 /* PBXContainerItemProxy */;
+		};
+		7456253C30C3F4CC004FCEA6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7456252230C3F4CB004FCEA6 /* Siesta */;
+			targetProxy = 7456253B30C3F4CC004FCEA6 /* PBXContainerItemProxy */;
+		};
+		7456256630C3F88D004FCEA6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7456255030C3F88C004FCEA6 /* SiestaWidgetsExtension */;
+			targetProxy = 7456256530C3F88D004FCEA6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
-		A1000000000000000000000D /* Debug */ = {
+		7456254230C3F4CC004FCEA6 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
@@ -134,66 +449,250 @@
 			};
 			name = Debug;
 		};
-		A1000000000000000000000E /* Release */ = {
+		7456254330C3F4CC004FCEA6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
-		A1000000000000000000000F /* Debug */ = {
+		7456254530C3F4CC004FCEA6 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = STFW358XC6;
+				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Siesta;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.siesta.app;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.Siesta;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
-		A10000000000000000000010 /* Release */ = {
+		7456254630C3F4CC004FCEA6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = STFW358XC6;
+				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Siesta;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.siesta.app;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.Siesta;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		7456254830C3F4CC004FCEA6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.SiestaTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Siesta.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Siesta";
+			};
+			name = Debug;
+		};
+		7456254930C3F4CC004FCEA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.SiestaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Siesta.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Siesta";
+			};
+			name = Release;
+		};
+		7456254B30C3F4CC004FCEA6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.SiestaUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Siesta;
+			};
+			name = Debug;
+		};
+		7456254C30C3F4CC004FCEA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.SiestaUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Siesta;
+			};
+			name = Release;
+		};
+		7456256A30C3F88D004FCEA6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SiestaWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = SiestaWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.Siesta.SiestaWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7456256B30C3F88D004FCEA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = STFW358XC6;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SiestaWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = SiestaWidgets;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = vl.Siesta.SiestaWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -202,25 +701,52 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A1000000000000000000000B /* Build configuration list for PBXNativeTarget "Siesta" */ = {
+		7456251E30C3F4CB004FCEA6 /* Build configuration list for PBXProject "Siesta" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A1000000000000000000000F /* Debug */,
-				A10000000000000000000010 /* Release */,
+				7456254230C3F4CC004FCEA6 /* Debug */,
+				7456254330C3F4CC004FCEA6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A1000000000000000000000C /* Build configuration list for PBXProject "Siesta" */ = {
+		7456254430C3F4CC004FCEA6 /* Build configuration list for PBXNativeTarget "Siesta" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A1000000000000000000000D /* Debug */,
-				A1000000000000000000000E /* Release */,
+				7456254530C3F4CC004FCEA6 /* Debug */,
+				7456254630C3F4CC004FCEA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7456254730C3F4CC004FCEA6 /* Build configuration list for PBXNativeTarget "SiestaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7456254830C3F4CC004FCEA6 /* Debug */,
+				7456254930C3F4CC004FCEA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7456254A30C3F4CC004FCEA6 /* Build configuration list for PBXNativeTarget "SiestaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7456254B30C3F4CC004FCEA6 /* Debug */,
+				7456254C30C3F4CC004FCEA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7456256930C3F88D004FCEA6 /* Build configuration list for PBXNativeTarget "SiestaWidgetsExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7456256A30C3F88D004FCEA6 /* Debug */,
+				7456256B30C3F88D004FCEA6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = A1000000000000000000000A /* Project object */;
+	rootObject = 7456251B30C3F4CB004FCEA6 /* Project object */;
 }

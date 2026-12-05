@@ -6,6 +6,8 @@
 	<string>Siesta connects to your band to read your heart rate during a shift.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>Siesta connects to your band.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Siesta uses your location for the local heat index.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Siesta talks to your crew's console on this network.</string>
 	<key>NSAppTransportSecurity</key>
@@ -18,6 +20,9 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>Baloo2-ExtraBold.ttf</string>
+		<string>InstrumentSans-Regular.ttf</string>
+		<string>InstrumentSans-Medium.ttf</string>
+		<string>InstrumentSans-SemiBold.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

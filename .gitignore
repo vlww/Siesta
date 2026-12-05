@@ -16,3 +16,4 @@ app/**/.idea/
 node_modules/
 app/ios/build/
 app/ios/**/xcuserdata/
+app/ios/build/
