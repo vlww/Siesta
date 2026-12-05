@@ -1,0 +1,9 @@
+numpy
+pandas
+scipy
+fastapi
+uvicorn[standard]
+httpx[http2]
+python-dotenv
+pytest
+websockets
