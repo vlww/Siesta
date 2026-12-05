@@ -1,15 +1,15 @@
 import { scaleLinear } from "d3-scale";
 import { C, coreColor } from "../theme";
 
-type Props = { core: number | null; height: number; width?: number; dim?: boolean; cone?: [number, number, number, number][] };
+type Props = { core: number | null; height: number; width?: number; dim?: boolean; cone?: [number, number, number, number][]; fmt?: (c: number) => string };
 
 /** Core temp (est.) column with the next 10 minutes as a widening cone (mean ± 1.96·√v), as on the phone. */
-export function Thermometer({ core, height, width = 300, dim, cone = [] }: Props) {
+export function Thermometer({ core, height, width = 300, dim, cone = [], fmt = (c) => `${c.toFixed(1)}°` }: Props) {
   const top = 14, bottom = height - 34, barW = 28, bx = 18;
   const y = scaleLinear().domain([36.8, 39]).range([bottom, top]).clamp(true);
   const fillTop = core != null ? y(core) : bottom;
   const marks = [{ v: 38.0, t: "limit", c: C.ember }, { v: 38.5, t: "stop", c: C.crimson }];
-  const x0 = bx + barW + 8, x1 = width - 96;
+  const x0 = bx + barW + 8, x1 = width - 150;
   const xs = (i: number) => x0 + ((x1 - x0) * i) / Math.max(1, cone.length - 1);
   const band = cone.length > 1
     ? cone.map((p, i) => `${i ? "L" : "M"}${xs(i)},${y(p[3])}`).join("") +
@@ -25,14 +25,13 @@ export function Thermometer({ core, height, width = 300, dim, cone = [] }: Props
         style={{ transition: "y 300ms ease, height 300ms ease, fill 300ms ease" }} />
       {band && <path d={band} fill={coreColor(tip[1])} fillOpacity={dim ? 0.15 : 0.35} />}
       {mean && <path d={mean} fill="none" stroke={C.bone} strokeWidth={2} strokeDasharray="6 5" />}
-      {tip && <text x={x1} y={bottom + 24} className="axis-label" textAnchor="end">+10 min</text>}
+      {tip && <text x={x1} y={bottom + 24} className="ax" textAnchor="end">+10 min</text>}
       {marks.map((m) => (
         <g key={m.v}>
           <line x1={bx - 6} x2={x1} y1={y(m.v)} y2={y(m.v)} stroke={m.c} strokeWidth={1.5} strokeDasharray="3 4" />
-          <text x={x1 + 10} y={y(m.v) + 6} className="mark-label" fill={m.c}>{m.v.toFixed(1)} {m.t}</text>
+          <text x={x1 + 10} y={y(m.v) + 6} className="ax" fill={m.c}>{fmt(m.v)} {m.t}</text>
         </g>
       ))}
-      <text x={bx + barW / 2} y={height - 8} className="axis-label" textAnchor="middle">°C</text>
     </svg>
   );
 }

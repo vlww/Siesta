@@ -91,6 +91,7 @@ class Session:
     breathing: float | None = None  # breaths/min from the band
     spo2: float | None = None
     led: dict = field(default_factory=lambda: {"color": "off", "blink": False})
+    secs: list[list[float]] = field(default_factory=list)   # [shift minute, hr] per raw band reading (~1/s)
 
     def cone(self, minutes: int = 10) -> list[list[float]]:
         """Projected core temp for the next 10 min (heart rate continues its 3-min slope), mean ± 1.96·√v."""
@@ -185,7 +186,15 @@ class Session:
             "break_kind": self.break_kind, "break_from": self.break_from,
             "break_min": len(self.break_hr) if self.status == "break" else None,
             "breathing": self.breathing, "spo2": self.spo2, "led": self.led,
+            "secs": self.secs_view(),
         }
+
+    def secs_view(self, n: int = 900) -> list[list[float]]:
+        """Per-second heart rate for the whole shift, thinned evenly to at most n points (newest always kept)."""
+        if len(self.secs) <= n:
+            return self.secs
+        step = len(self.secs) / n
+        return [self.secs[int(i * step)] for i in range(n - 1)] + [self.secs[-1]]
 
     def shift_state(self) -> str:
         return {"idle": "off", "working": "working", "cleared": "cleared", "alert": "alert", "break": "break"}[self.status]
@@ -381,6 +390,7 @@ class Hub:
             minute = msg["minute"] if "minute" in msg else round((t - self.s.t0) / 60, 2)
             await self.add_minute(minute, hr)
             return
+        self.s.secs.append([round((t - self.s.t0) / 60, 4), float(hr)])
         m = int((t - self.s.t0) // 60)
         if self.s.bucket_min is None:
             self.s.bucket_min = m

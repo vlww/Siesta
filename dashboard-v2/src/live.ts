@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import type { Crew, Heat, Shift, ShiftEvent } from "./types";
+import type { Bio, Crew, Health, Heat, Shift, ShiftEvent, Today } from "./types";
 
 export type Toast = { id: number; text: string; tone: "alert" | "rest" | "info"; at: number };
 export type LogItem = { at: number; text: string; tone: Toast["tone"] };
@@ -48,13 +48,13 @@ export function useShift() {
           if (beats.current.length > 40) beats.current.splice(0, beats.current.length - 40);
         } else if (m.type === "event") {
           const ev = m as ShiftEvent;
-          const who = "Wearer 5";
-          if (ev.event === "alert") push(`${who} needs a break`, "alert");
-          else if (ev.event === "break") push(`${who} is on a break`, "rest");
-          else if (ev.event === "cleared") push(`${who} is cleared`, "rest");
-          else if (ev.event === "collapse" || ev.event === "checkin") push(`${who} may have fallen`, "alert");
-          else if (ev.event === "ok") push(`${who} is OK`, "rest");
-          else if (ev.event === "emergency") push(`Calling ${who}'s emergency contact`, "alert");
+          const who = "You";
+          if (ev.event === "alert") push(`${who}: Break now`, "alert");
+          else if (ev.event === "break") push(`${who}: on a break`, "rest");
+          else if (ev.event === "cleared") push(`${who}: cleared`, "rest");
+          else if (ev.event === "collapse" || ev.event === "checkin") push(`${who}: possible fall`, "alert");
+          else if (ev.event === "ok") push(`${who}: OK`, "rest");
+          else if (ev.event === "emergency") push("Calling the emergency contact", "alert");
         }
       };
     };
@@ -73,20 +73,53 @@ export function useShift() {
   return { shift, recvAt, online, toasts, log, beats, lastIbi, send };
 }
 
+/** Fetch JSON on an interval; every good answer is kept in localStorage, so the console still renders
+ *  everything from cache when the network drops (never an empty card during the pitch). */
 export function useJson<T>(url: string, everyMs = 0): T | null {
-  const [v, setV] = useState<T | null>(null);
+  const key = `siesta:${url}`;
+  const [v, setV] = useState<T | null>(() => {
+    try { const c = localStorage.getItem(key); return c ? (JSON.parse(c) as T) : null; } catch { return null; }
+  });
   useEffect(() => {
     let alive = true;
-    const load = () => fetch(url).then((r) => (r.ok ? r.json() : null)).then((j) => alive && j && setV(j)).catch(() => {});
+    const load = () => fetch(url).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!alive || !j) return;
+      setV(j);
+      try { localStorage.setItem(key, JSON.stringify(j)); } catch { /* full: keep memory copy */ }
+    }).catch(() => {});
     load();
     const t = everyMs ? window.setInterval(load, everyMs) : undefined;
     return () => { alive = false; window.clearInterval(t); };
-  }, [url, everyMs]);
+  }, [url, everyMs, key]);
   return v;
 }
 
-export const useCrew = () => useJson<Crew>("/api/crew", 15 * 60_000);
+export const useCrew = () => useJson<Crew>("/api/crew", 5 * 60_000);
 export const useHeat = () => useJson<Heat>("/api/heat", 30 * 60_000);
+export const useToday = () => useJson<Today>("/api/today", 30 * 60_000);
+export const useBio = () => useJson<Bio>("/api/crew/biometrics", 60_000);
+export const useHealth = () => useJson<Health>("/api/health", 5_000);
+
+/** A number that springs to its new value (values tween instead of jumping). */
+export function useTween(target: number | null | undefined, ms = 600): number | null {
+  const [v, setV] = useState<number | null>(target ?? null);
+  const from = useRef<number | null>(target ?? null);
+  useEffect(() => {
+    if (target == null) { setV(null); from.current = null; return; }
+    const a = from.current ?? target, t0 = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / ms);
+      const e = 1 - Math.pow(1 - k, 3);
+      const x = a + (target - a) * e;
+      setV(x); from.current = x;
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
 
 /** Re-render on an interval (for countdowns and clocks). */
 export function useTick(ms: number) {

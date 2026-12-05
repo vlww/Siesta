@@ -1,7 +1,7 @@
 // Presenter-only page (not linked from the product). Excluded from scripts/check_copy.sh.
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
-import { useShift, useTick, useNextBreak } from "../live";
+import { useShift, useTick, useNextBreak, useHealth } from "../live";
 import { Stripes } from "../ui/Stripes";
 import { useSize } from "../ui/useSize";
 import "../styles.css";
@@ -12,6 +12,7 @@ function Controls() {
   useTick(250);
   const s = live.shift;
   const nb = useNextBreak(s, live.recvAt);
+  const h = useHealth();
   const [heatSrc, setHeatSrc] = useState<string>("…");
   useEffect(() => { fetch("/api/today").then((r) => r.json()).then((t) => setHeatSrc(`${t.heat?.source ?? "?"} · ${t.heat?.label ?? ""}`)).catch(() => {}); }, []);
   const led = s?.led ?? { color: "off", blink: false };
@@ -28,6 +29,12 @@ function Controls() {
         <div><span className="label">Speed</span><b>×{s?.rate ?? 1}</b></div>
         <div><span className="label">Link</span><b>{live.online ? "on" : "off"}</b></div>
         <div><span className="label">Band LED</span><b><i className={`led ${led.blink ? "blink" : ""}`} style={{ background: ledColor[led.color] ?? "#33201b" }} /> {led.color}</b></div>
+      </div>
+      <div className="pres-read health">
+        {([["Backend", h?.backend], ["Phone", h?.phone], ["Band", h?.band], ["API data", h?.api], ["Twilio", h?.twilio]] as [string, boolean | undefined][]).map(([k, ok]) => (
+          <div key={k}><span className="label">{k}</span><b style={{ color: ok ? "#8db7b9" : ok === false ? "#e0401c" : "#a8968c" }}>{ok == null ? "…" : ok ? "ready" : "no"}</b></div>
+        ))}
+        {h && <div><span className="label">Biometrics</span><b>{h.api_detail.wearers_with_hr} wearers · {h.api_detail.biometrics_age_s != null ? `${Math.round(h.api_detail.biometrics_age_s / 60)} min old` : "none"}</b></div>}
       </div>
       <div className="pres-read">
         <div><span className="label">Band source</span><b>{s?.band_source === "band" ? "Sensor Bio band (SDK)" : "backup stream (recorded S2)"}</b></div>

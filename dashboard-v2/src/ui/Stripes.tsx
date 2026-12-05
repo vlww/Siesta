@@ -16,8 +16,8 @@ export function Stripes({ stripes, width, height, minCols = 60, labels }: Props)
       ))}
       {labels && stripes.length > 0 && (
         <>
-          <text x={0} y={height + 22} className="axis-label">{labels.start}</text>
-          <text x={Math.min(width, stripes.length * w)} y={height + 22} className="axis-label"
+          <text x={0} y={height + 22} className="ax">{labels.start}</text>
+          <text x={Math.min(width, stripes.length * w)} y={height + 22} className="ax"
             textAnchor={stripes.length * w > width - 80 ? "end" : "middle"}>{labels.now}</text>
         </>
       )}

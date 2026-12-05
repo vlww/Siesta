@@ -21,7 +21,7 @@ built=$(find dashboard-v2/dist -type f \( -name '*.html' -o -name '*.js' -o -nam
 scan "dashboard-v2/dist" $built
 
 # 2. console source (excluding src/presenter)
-src=$(find dashboard-v2/src dashboard-v2/index.html -type f ! -path '*/presenter/*' 2>/dev/null)
+src=$(find dashboard-v2/src dashboard-v2/index.html -type f ! -path '*/presenter/*' ! -path '*/fonts/*' 2>/dev/null)
 scan "dashboard-v2/src" $src
 
 # 3. phone app + widgets / Live Activity: every string literal

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from html import escape
 
 import httpx
@@ -12,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend import crew as crewmod
+from backend.biometrics import bio
 from backend.config import DATA, DEFAULT_LAT, DEFAULT_LON, ROOT, SENSORBIO_BASE, env
 from backend.heat import day_hours, heat_source, nws_heat, preview_july
 from models import breaks as B
@@ -51,6 +53,7 @@ async def refresh_plan() -> None:
 async def _startup() -> None:
     log.info("live source: %s, heat source: %s", live_source(), heat_source())
     await refresh_plan()
+    bio.start(crewmod.export_user_ids)       # everyone's real heart rate today, refreshed every 5 min
 
 
 # ---------------------------------------------------------------- readiness
@@ -70,6 +73,37 @@ async def heat_for(lat: float, lon: float, preview: str | None) -> dict:
     except Exception as e:  # noqa: BLE001
         log.warning("NWS unavailable (%s); using July preview", type(e).__name__)
         return {**preview_july(), "source": "preview (NWS unavailable)"}
+
+
+@app.get("/api/crew/biometrics")
+async def api_crew_biometrics():
+    """Every wearer's real heart rate (5-min averages) for their most recent ~6 hours today, as Wearer N.
+    Served from the cache (memory, then disk) so the console renders even when the network is down."""
+    return bio.view(crewmod.export_user_ids())
+
+
+@app.get("/api/health")
+async def api_health():
+    """Presenter health check: is everything the demo needs actually up? (no secrets, only booleans)"""
+    crew_src = None
+    try:
+        crew_src = (await crewmod.get_crew()).get("source")
+    except Exception:  # noqa: BLE001
+        pass
+    s = hub.s
+    band_live = hub.band_source == "band" and s.source == "band" and bool(s.band.get("connected"))
+    view = bio.view(crewmod.export_user_ids())
+    return {
+        "backend": True,
+        "phone": len(hub.phones) > 0,
+        "band": band_live,
+        "band_source": hub.band_source,
+        "api": bool(view["fresh"]) and crew_src == "live",
+        "api_detail": {"crew": crew_src, "biometrics_age_s": round(time.time() - view["fetched_at"]) if view["fetched_at"] else None,
+                       "wearers_with_hr": sum(1 for w in view["wearers"] if w["points"])},
+        "twilio": all(env(k) for k in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER", "EMERGENCY_CONTACT_NUMBER")),
+        "heat": heat_source(),
+    }
 
 
 @app.get("/api/heat")
