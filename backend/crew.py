@@ -75,6 +75,19 @@ def drivers(h: dict, base: dict) -> list[dict]:
             for n, k, u, bad in rows]
 
 
+REASONS = [("asleep", -1, "Short sleep"), ("rhr", 1, "High resting heart rate"), ("hrv", -1, "Low HRV"),
+           ("rr", 1, "Fast breathing")]
+
+
+def night_reason(h: dict) -> str | None:
+    """The one main reason a night scored low: the driver furthest on the bad side of normal."""
+    z = h.get("z") or {}
+    worst = max(((sign * (z.get(k) or 0), txt) for k, sign, txt in REASONS), default=(0, None))
+    if h.get("sick"):
+        return "Possible illness"
+    return worst[1] if worst[0] > 0.5 else None
+
+
 def summarize(p: dict, teams: dict[int, str], device: dict | None = None) -> dict:
     hist = p.get("hist") or []
     h = hist[-1] if hist else None
@@ -89,7 +102,7 @@ def summarize(p: dict, teams: dict[int, str], device: dict | None = None) -> dic
         "sick": bool(h["sick"]) if h else False,
         "last7": [x["score"] for x in hist[-7:]],
         "history": [{"date": x["date"], "score": x["score"], "sick": x["sick"],
-                     "sensorbio_recovery": x.get("sens")} for x in hist[-7:]],
+                     "sensorbio_recovery": x.get("sens"), "reason": night_reason(x)} for x in hist[-14:]],
         "drivers": drivers(h, p.get("base") or {}) if h else [],
         "device": device or {"battery": None, "last_sync": None},
     }
@@ -143,7 +156,7 @@ def _night_from_sleep(day: str, body) -> dict | None:
     return night if night["asleep"] else None
 
 
-async def crew_from_api(days: int = 7) -> dict:
+async def crew_from_api(days: int = 14) -> dict:
     import httpx  # local import: only needed for live mode
 
     key = env("SENSORBIO_API_KEY")
