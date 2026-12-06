@@ -4,10 +4,8 @@ from __future__ import annotations
 import json
 import logging
 import time
-from html import escape
 
 import httpx
-from urllib.parse import urlencode
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -332,16 +330,17 @@ def e164(raw: str | None) -> str | None:
     return None
 
 
-def emergency_message(e: Emergency) -> str:
+def emergency_message(e: Emergency, name: str = "Your contact") -> str:
+    """The text the emergency contact gets: who, what happened, and the latest numbers (core temp is an estimate)."""
     r = (e.reason or "").lower()
-    what = ("may have collapsed during work." if "collapse" in r
-            else "asked for help during work." if "asked" in r
-            else "has not responded to a heat break alert.")
-    parts = ["This is Siesta, a heat safety app.", f"Your contact {what}"]
-    if e.core_est:
-        parts.append(f"Estimated core temperature about {e.core_est:.1f} degrees Celsius.")
+    what = ("may have collapsed during work" if "collapse" in r
+            else "asked for help during work" if "asked" in r
+            else "has not responded to a heat break alert")
+    parts = [f"Siesta heat alert: {name} {what}."]
     if e.hr:
         parts.append(f"Heart rate {int(e.hr)}.")
+    if e.core_est:
+        parts.append(f"Core temp about {e.core_est:.1f} C (est.).")
     if e.location:
         parts.append(f"Location: {e.location}.")
     if e.buddy:
@@ -349,31 +348,77 @@ def emergency_message(e: Emergency) -> str:
     return " ".join(parts)
 
 
+async def _wearer_name() -> str:
+    """Our wearer's label (first name when display names are on), for the text."""
+    try:
+        crew = await crewmod.get_crew()
+        me = next((w for w in crew["wearers"] if w.get("me")), None)
+        return me["label"] if me else "Your contact"
+    except Exception:  # noqa: BLE001
+        return "Your contact"
+
+
+async def text_via_twilio(to: str, body: str) -> tuple[bool, str]:
+    sid, token, frm = env("TWILIO_ACCOUNT_SID"), env("TWILIO_AUTH_TOKEN"), env("TWILIO_FROM_NUMBER")
+    if not (sid and token and frm):
+        return False, "Twilio not set up"
+    async with httpx.AsyncClient(timeout=20) as c:
+        r = await c.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json",
+                         auth=(sid, token), data={"To": to, "From": frm, "Body": body})
+    ok = r.status_code in (200, 201)
+    why = "" if ok else (r.json().get("message", str(r.status_code))
+                         if r.headers.get("content-type", "").startswith("application/json") else str(r.status_code))
+    log.info("emergency text via Twilio: HTTP %s %s", r.status_code, why)
+    return ok, why
+
+
+IMESSAGE_SCRIPT = """
+on run argv
+    tell application "Messages"
+        set svc to 1st account whose service type = iMessage
+        send (item 2 of argv) to participant (item 1 of argv) of svc
+    end tell
+end run
+"""
+
+
+async def text_via_imessage(to: str, body: str) -> tuple[bool, str]:
+    """Free fallback: the Mac running this server sends the text from its Messages app (the signed-in Apple ID).
+    macOS asks once to allow controlling Messages. IMESSAGE_FALLBACK=off disables it."""
+    import asyncio
+    import sys
+    if sys.platform != "darwin" or env("IMESSAGE_FALLBACK", "on").lower() == "off":
+        return False, "Messages not available"
+    try:
+        p = await asyncio.create_subprocess_exec("osascript", "-e", IMESSAGE_SCRIPT, to, body,
+                                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        _, err = await asyncio.wait_for(p.communicate(), timeout=20)
+    except Exception as ex:  # noqa: BLE001
+        log.info("emergency text via Messages failed: %s", type(ex).__name__)
+        return False, "Messages did not answer"
+    ok = p.returncode == 0
+    log.info("emergency text via Messages: %s", "sent" if ok else err.decode(errors="ignore")[:200])
+    return ok, "" if ok else "Messages could not send it"
+
+
 @app.post("/api/emergency")
 async def api_emergency(e: Emergency):
-    msg = emergency_message(e)
-    sid, token = env("TWILIO_ACCOUNT_SID"), env("TWILIO_AUTH_TOKEN")
-    frm = env("TWILIO_FROM_NUMBER")
+    """Texts the emergency contact: Twilio when set up, else the Mac's Messages app; simulated when neither works."""
+    msg = emergency_message(e, await _wearer_name())
     to = e164(e.contact_phone) or env("EMERGENCY_CONTACT_NUMBER")
-    if sid and token and frm and to:
-        twiml = f'<Response><Say voice="alice">{escape(msg)}</Say><Pause length="1"/><Say>{escape(msg)}</Say></Response>'
-        api = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json"
-        async with httpx.AsyncClient(timeout=20) as c:
-            r = await c.post(api, auth=(sid, token), data={"To": to, "From": frm, "Twiml": twiml})
-            if r.status_code == 400 and "trial" in r.text.lower():
-                # trial accounts refuse inline TwiML: point the call at Twilio's echo twimlet, which serves the same TwiML
-                url = "https://twimlets.com/echo?" + urlencode({"Twiml": twiml})
-                r = await c.post(api, auth=(sid, token), data={"To": to, "From": frm, "Url": url, "Method": "GET"})
-        ok = r.status_code in (200, 201)
-        body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
-        log.info("emergency call via Twilio: HTTP %s %s", r.status_code, "" if ok else body.get("message", ""))
-        # a failed call says why (a trial account can only call verified numbers), so it can be fixed on the spot
-        out = {"status": "calling" if ok else "failed", "simulated": False,
-               "message": msg if ok else f"Call failed: {body.get('message', r.status_code)}",
-               "call_sid": body.get("sid") if ok else None}
-    else:
-        log.info("SIMULATED CALL to emergency contact: %s", msg)
-        out = {"status": "simulated", "simulated": True, "message": msg}
+    out = {"status": "simulated", "simulated": True, "message": msg, "via": None}
+    if to:
+        ok, why = await text_via_twilio(to, msg)
+        via = "twilio"
+        if not ok:
+            ok, why2 = await text_via_imessage(to, msg)
+            via, why = ("imessage", why2) if ok or why2 != "Messages not available" else (via, why)
+        if ok:
+            out = {"status": "sent", "simulated": False, "message": msg, "via": via}
+        elif why not in ("Twilio not set up",):
+            out = {"status": "failed", "simulated": False, "message": f"Text failed: {why}", "via": via}
+    if out["simulated"]:
+        log.info("SIMULATED TEXT to emergency contact: %s", msg)
     await hub.to_dashes({"type": "event", "event": "emergency", **out})
     return out
 

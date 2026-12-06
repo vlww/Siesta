@@ -76,7 +76,7 @@ struct OnboardingView: View {
 
     private var people: some View {
         @Bindable var store = store
-        return page(3, "Who to call", "If you miss a break alert.") {
+        return page(3, "Who to text", "If you miss a break alert.") {
             VStack(spacing: 0) {
                 entry("Emergency contact", $store.contact)
                 Rule()

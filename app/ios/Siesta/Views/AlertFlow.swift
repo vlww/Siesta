@@ -6,12 +6,12 @@ struct AlarmView: View {
     var body: some View {
         switch alarm {
         case .breakNow: BreakNowView()
-        case .callCountdown(let s): CountdownView(title: "Calling \(store.contact) in \(s)…", seconds: s, total: 10,
+        case .callCountdown(let s): CountdownView(title: "Texting \(store.contact) in \(s)…", seconds: s, total: 10,
                                                   text: "No answer, heart rate still climbing.",
                                                   primary: ("Cancel", store.cancelCall), secondary: nil)
         case .areYouOK(let s): CountdownView(title: "Are you OK?", seconds: s, total: 30,
                                              text: "Hard fall, then no movement.",
-                                             primary: ("I'm OK", store.imOK), secondary: ("Call now", { Task { await store.callForHelp() } }))
+                                             primary: ("I'm OK", store.imOK), secondary: ("Text now", { Task { await store.callForHelp() } }))
         case .calling(let msg, let placed): CallingView(message: msg, placed: placed)
         }
     }
@@ -133,15 +133,15 @@ struct CallingView: View {
     let placed: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            let failed = message.hasPrefix("Call failed") || message.hasPrefix("No network")
-            Caption(placed ? "Automated call placed" : failed ? "Call not placed" : message.isEmpty ? "Dialing" : "Not a real call",
+            let failed = message.hasPrefix("Text failed") || message.hasPrefix("No network")
+            Caption(placed ? "Text sent" : failed ? "Text not sent" : message.isEmpty ? "Sending" : "Not a real text",
                     color: failed ? S.orange : S.muted)
-            Text("Calling \(store.contact)").font(S.num(46, relativeTo: .largeTitle)).foregroundStyle(S.bone)
+            Text("Texting \(store.contact)").font(S.num(46, relativeTo: .largeTitle)).foregroundStyle(S.bone)
             if failed {
                 Text(message).font(S.body).foregroundStyle(S.orange).fixedSize(horizontal: false, vertical: true)
             } else if !message.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Caption("What \(store.contact) hears")
+                    Caption("What \(store.contact) reads")
                     Text("“\(message)”").font(S.body).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, 14)
                         .overlay(alignment: .leading) { Rectangle().fill(S.ember).frame(width: 3) }
@@ -285,13 +285,13 @@ struct CallHelpButton: View {
     var body: some View {
         Button { asking = true } label: {
             HStack(spacing: 8) {
-                Image(systemName: "phone.fill")
-                Text("Call emergency contact").font(S.strong)
+                Image(systemName: "message.fill")
+                Text("Text emergency contact").font(S.strong)
             }
             .foregroundStyle(S.ember).padding(.vertical, 12)
         }
-        .confirmationDialog("Call \(store.contact) now?", isPresented: $asking, titleVisibility: .visible) {
-            Button("Call \(store.contact)", role: .destructive) { Task { await store.callForHelp(reason: "Worker asked for help") } }
+        .confirmationDialog("Text \(store.contact) now?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Text \(store.contact)", role: .destructive) { Task { await store.callForHelp(reason: "Worker asked for help") } }
             Button("Cancel", role: .cancel) {}
         }
     }
