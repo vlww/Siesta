@@ -71,12 +71,18 @@ enum BandLight: String, Equatable {
     case off
     case pairing        // blue, blinking: searching / connecting (the SDK drives this during a pair)
     case paired         // solid blue 3 s + one short buzz
-    case soon           // amber: break in under 2 min
+    case starting       // blue for the first 3 s of a session
+    case working        // green: working, strain fine
+    case elevated       // yellow: strain moderate or more, or a break is close
     case breakNow       // red, blinking + buzz
-    case cleared        // green
+    case onBreak        // blue: resting
+    case cleared        // purple: break over, cleared to go back
 
     var color: String {
-        switch self { case .off: "off"; case .pairing, .paired: "blue"; case .soon: "amber"; case .breakNow: "red"; case .cleared: "green" }
+        switch self {
+        case .off: "off"; case .pairing, .paired, .starting, .onBreak: "blue"; case .working: "green"
+        case .elevated: "yellow"; case .breakNow: "red"; case .cleared: "purple"
+        }
     }
     var blinks: Bool { self == .pairing || self == .breakNow }
 }
@@ -114,6 +120,8 @@ protocol BandSource: AnyObject {
     func startRecording()
     func stopRecording()
     func light(_ l: BandLight) async
+    /// Unpairs the band, so the next pairing starts from scratch.
+    func forget()
 }
 
 /// The backup source: no band; the shift's readings come from the server's stream. It never fakes a pairing:
@@ -161,5 +169,6 @@ class BackupBandSource: BandSource {
     func startRecording() { status.recording = true; emit() }
     func stopRecording() { status.recording = false; emit() }
     func light(_ l: BandLight) async { status.light = l; emit() }
+    func forget() { status.paired = false; status.connected = false; status.step = .idle; emit() }
     func emit() { onStatus?(status) }
 }

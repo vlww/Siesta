@@ -9,6 +9,7 @@ struct LocalSession {
     static let cooldownAt = Strain.coreLimit - 0.3
     static let resetMin = 2
     static let cooldownMin = 10
+    static let workEvery = 60                  // a break at least every hour (the server's default floor)
 
     var age: Int
     var status = "idle"                 // idle | working | alert | break | cleared
@@ -79,7 +80,7 @@ struct LocalSession {
         switch Strain.checkAlert(minutes: minutes, core: core, hr: hr, age: age) {
         case .heartRate?: return (kind, "Heart rate high")
         case .coreRising?, .planned?: return (kind, "Core temp rising")
-        case nil: return nil
+        case nil: return workedSince >= Double(Self.workEvery) ? (kind, "Required break") : nil
         }
     }
 
@@ -123,7 +124,7 @@ struct LocalSession {
         let strain = zip(core, hr).map { Strain.index(core: $0, hr: $1) }
         let st = status == "idle" ? "off" : status
         return ShiftState(
-            shift_state: st, minute: minutes.last, heart_rate: hr.last, work_min: nil, rest_min: nil,
+            shift_state: st, minute: minutes.last, heart_rate: hr.last, work_min: Self.workEvery, rest_min: nil,
             block_start: blockStart, hr_cap: Strain.hrLimit(age: age),
             stripes: zip(strain, onBreak).map { Stripe(s: $0, rest: $1) },
             path: zip(minutes, zip(core, hr)).map { [$0, $1.0, $1.1] },

@@ -5,10 +5,12 @@ import Foundation
 final class ShiftActivityController {
     private var current: Activity<ShiftActivityAttributes>?
     private var last: ShiftActivityAttributes.ContentState?
+    private var ended = true
 
     func start(worker: String) {
         guard current == nil, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        current = Activity<ShiftActivityAttributes>.activities.first
+        ended = false
+        current = Activity<ShiftActivityAttributes>.activities.first { $0.activityState == .active }
         if current != nil { return }
         let s = ShiftActivityAttributes.ContentState(phase: .working, nextBreakMin: nil, bpm: nil, clearedInMin: nil, stripes: [], updated: .now)
         current = try? Activity.request(attributes: ShiftActivityAttributes(worker: worker),
@@ -16,7 +18,7 @@ final class ShiftActivityController {
     }
 
     func update(_ s: ShiftActivityAttributes.ContentState) {
-        guard let a = current ?? Activity<ShiftActivityAttributes>.activities.first else { return }
+        guard !ended, let a = current ?? Activity<ShiftActivityAttributes>.activities.first(where: { $0.activityState == .active }) else { return }
         current = a
         var cmp = s; cmp.updated = last?.updated ?? s.updated
         if cmp == last { return }
@@ -29,7 +31,7 @@ final class ShiftActivityController {
 
     func end() {
         let all = Activity<ShiftActivityAttributes>.activities
-        current = nil; last = nil
-        Task { for a in all { await a.end(nil, dismissalPolicy: .immediate) } }
+        current = nil; last = nil; ended = true
+        Task { for a in all { await a.end(a.content, dismissalPolicy: .immediate) } }
     }
 }

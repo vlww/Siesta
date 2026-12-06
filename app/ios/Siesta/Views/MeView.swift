@@ -3,6 +3,8 @@ import SwiftUI
 struct MeView: View {
     @Environment(Store.self) private var store
     @State private var pairing = false
+    private enum Restart { case keep, forget }
+    @State private var restart: Restart?
 
     var body: some View {
         @Bindable var store = store
@@ -52,15 +54,31 @@ struct MeView: View {
                     field("Their phone", $store.contactPhone, keyboard: .phonePad)
                     Rule()
                     field("Coach or lead", $store.crewLead)
+                    Rule()
+                    CallHelpButton()
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("\(store.crewLead) sees readiness, strain, alerts.").font(S.strong).foregroundStyle(S.bone)
-                    Text("Never: sleep details.").font(S.strong).foregroundStyle(S.shade)
                 }
                 .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 .overlay(alignment: .leading) { Rectangle().fill(S.shade).frame(width: 3) }
                 .background(S.surface)
+
+                section("Start over") {
+                    Button { restart = .keep } label: {
+                        Text("Show setup again").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
+                    }
+                    Rule()
+                    Button { restart = .forget } label: {
+                        Text("Unpair band and show setup").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
+                    }
+                }
+                .confirmationDialog("Back to the welcome screen?", isPresented: Binding(get: { restart != nil }, set: { if !$0 { restart = nil } }),
+                                    titleVisibility: .visible) {
+                    Button("Start over") { if let r = restart { store.restartSetup(forgetBand: r == .forget) }; restart = nil }
+                    Button("Cancel", role: .cancel) { restart = nil }
+                }
 
                 section("Connection") {
                     field("Siesta server", $store.server, keyboard: .URL)

@@ -1,10 +1,30 @@
 import type { Card as CardT } from "../logic";
-import { isCleared, restBands, rhrVsNormal, scored } from "../logic";
+import { isCleared, restBands, scored } from "../logic";
 import type { Shift } from "../types";
 import { C, STATUS, clock, readinessColor, readinessText, strainColor, heatColor } from "../theme";
 import { useSize } from "./useSize";
 import { TimeChart, clockAxis, shiftAxis, yRange } from "./TimeChart";
 import { useTween } from "../live";
+import { useEffect, useState } from "react";
+
+/** Send break, on every card. It reaches a phone only for the live wearer on a session; elsewhere it just confirms. */
+export function SendBreak({ live, shift, onSend, big }: { live: boolean; shift: Shift | null; onSend: () => void; big?: boolean }) {
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    if (!sent) return;
+    const t = setTimeout(() => setSent(false), 4000);
+    return () => clearTimeout(t);
+  }, [sent]);
+  const st = live && shift ? shift.shift_state : "off";
+  const resting = st === "alert" || st === "break";
+  const label = sent ? "Sent" : st === "break" ? "On break" : st === "alert" ? "Break due" : "Send break";
+  return (
+    <button className={`send ${big ? "big" : ""}`} disabled={sent || resting}
+      onClick={(e) => { e.stopPropagation(); if (st === "working" || (shift && live && isCleared(shift))) onSend(); setSent(true); }}>
+      {label}
+    </button>
+  );
+}
 
 export function Pill({ status, cleared }: { status: CardT["status"]; cleared?: boolean }) {
   const s = STATUS[status];
@@ -71,7 +91,6 @@ export function WearerCard({ c, shift, nb, heatNow, onOpen, onSendBreak }: {
   const [ref, size] = useSize<HTMLDivElement>();
   const [bref, bsize] = useSize<HTMLDivElement>();
   const liveOn = c.live && shift && shift.shift_state !== "off";
-  const rhr = rhrVsNormal(c.wearer);
   const feels = heatNow != null && c.score != null ? Math.round(heatNow + Math.max(0, 75 - c.score) * 0.3) : null;
   const stripes = liveOn ? shift!.stripes.map((s) => (s.rest ? C.shade : strainColor(s.s)))
     : scored(c.wearer?.history ?? []).map((n) => readinessColor(n.score));
@@ -109,11 +128,7 @@ export function WearerCard({ c, shift, nb, heatNow, onOpen, onSendBreak }: {
       <footer className="card-bot">
         {left}
         <div className="bar-wrap" ref={bref}><Barcode colors={stripes.slice(-60)} width={bsize.w} /></div>
-        {liveOn && (shift!.shift_state === "working" || isCleared(shift)) ? (
-          <button className="send" onClick={(e) => { e.stopPropagation(); onSendBreak(); }}>Send break</button>
-        ) : rhr ? (
-          <span className="kv right"><b>{rhr.v}</b><span className={rhr.d > 2 ? "orange" : ""}>RHR {rhr.d > 0 ? "+" : ""}{rhr.d}</span></span>
-        ) : null}
+        <SendBreak live={c.live} shift={shift} onSend={onSendBreak} />
       </footer>
     </article>
   );

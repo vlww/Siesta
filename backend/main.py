@@ -34,8 +34,11 @@ async def healthz():
 
 
 def employer_floor() -> B.Floor:
-    """EMPLOYER_BREAK="60/10" = at least 10 min rest after every 60 min of work. Default: none."""
+    """EMPLOYER_BREAK="60/10" = at least 10 min rest after every 60 min of work; "none" = no floor.
+    Default: a break every 60 min of work (prototype rule), cleared on heart rate like any reset."""
     v = env("EMPLOYER_BREAK")
+    if not v:
+        return B.Floor(work_every=60, rest_min=0)
     try:
         w, r = (int(x) for x in v.split("/"))
         return B.Floor(work_every=w, rest_min=r)

@@ -86,6 +86,7 @@ svg .halo { animation: halo 2s ease-in-out infinite; }
 .barcode { display: block; }
 .send { font-size: var(--fs-label); font-weight: 600; padding: var(--s) calc(var(--s) * 2); border-radius: var(--r-button); background: var(--ember); color: #fff; white-space: nowrap; transition: transform 160ms; }
 .send:active { transform: scale(.96); }
+.send:disabled { background: var(--surface); color: var(--muted); border: 1px solid var(--rule); cursor: default; }
 .send.big { font-size: var(--fs-strong); padding: calc(var(--s) * 1.5) calc(var(--s) * 3); }
 .sent { color: var(--ember); font-weight: 600; }
 .ladder { display: flex; gap: var(--s); font-size: 16px; font-weight: 600; }

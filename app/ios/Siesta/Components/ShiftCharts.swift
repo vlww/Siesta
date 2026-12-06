@@ -71,6 +71,7 @@ enum Axis {
 struct ShiftCharts: View {
     let data: ChartData
     var fmt: (Double) -> String = { String(format: "%.1f°", $0) }
+    var tint: Color = S.bone            // cream while the first minute is estimated
     @State private var zoom = 1.0
     @State private var pinchBase = 1.0
     @State private var scrub: Double?
@@ -126,7 +127,8 @@ struct ShiftCharts: View {
                 if !unit.isEmpty, kind == .core { Caption(unit) }
                 Spacer()
                 if let value {
-                    Text(value).font(S.num(28)).foregroundStyle(scrub == nil ? S.bone : S.amber).monospacedDigit()
+                    Text(value).font(S.num(28)).foregroundStyle(scrub == nil ? tint : S.amber).monospacedDigit()
+                        .animation(.easeInOut(duration: 0.6), value: tint)
                         .contentTransition(.numericText())
                     if kind == .hr { Caption(unit) }
                 }
