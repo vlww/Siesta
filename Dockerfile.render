@@ -1,0 +1,21 @@
+# Siesta server + crew console for Render (built from the public GitHub repo).
+# Secrets come from Render's environment settings; data files from the private Secret File siesta_data.json
+# (see scripts/make_deploy_bundle.py). Nothing secret is in the repo or the image.
+FROM node:22-bookworm AS console
+WORKDIR /src
+COPY scripts/gen_tokens.py scripts/gen_tokens.py
+COPY app/ios/Siesta app/ios/Siesta
+COPY dashboard-v2 dashboard-v2
+RUN cd dashboard-v2 && npm ci && npm run build
+
+FROM python:3.13-slim
+WORKDIR /srv
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY backend backend
+COPY models models
+COPY brand brand
+COPY dashboard dashboard
+COPY --from=console /src/dashboard-v2/dist dashboard-v2/dist
+CMD exec uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*'

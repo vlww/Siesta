@@ -1,0 +1,30 @@
+# Render Blueprint: New > Blueprint > this repo. Fill in the "sync: false" values from your .env when asked,
+# then add the Secret File siesta_data.json (contents of data/deploy_bundle.json). See STATUS.md.
+services:
+  - type: web
+    name: siesta
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: LIVE_SOURCE
+        value: replay
+      - key: IMESSAGE_FALLBACK
+        value: "off"
+      - key: SIESTA_ACCESS_KEY
+        generateValue: true
+      - key: SENSORBIO_API_KEY
+        sync: false
+      - key: SENSORBIO_SDK_KEY
+        sync: false
+      - key: MY_USER_ID
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: EMERGENCY_CONTACT_NUMBER
+        sync: false

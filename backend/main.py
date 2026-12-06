@@ -20,6 +20,9 @@ from models import breaks as B
 from models.readiness import effective_heat_index, work_plan, zone as heat_zone
 from models.strain import check_alert
 from backend.live import hub, live_source
+from backend import bundle
+
+bundle.unpack()   # hosted server: data files from the private Secret File (no-op locally)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 log = logging.getLogger("siesta")

@@ -72,6 +72,9 @@ def export_user_ids() -> list[str]:
             if d.is_dir():
                 ids |= {x.name for x in d.iterdir() if x.is_dir()}
         ordered += sorted(ids - set(ordered))
+    if not ordered and (DATA / "user_ids.json").exists():
+        # hosted server: no export folders, just the ordered ID list from the deploy bundle
+        ordered = json.loads((DATA / "user_ids.json").read_text())
     return ordered
 
 
