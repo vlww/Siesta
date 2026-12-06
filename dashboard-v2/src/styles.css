@@ -172,3 +172,7 @@ svg .halo { animation: halo 2s ease-in-out infinite; }
 [data-theme="light"] { --bg: #f7f0e9; --surface: #fffaf5; --ground: #efe2d6; --rule: #e2d3c7; --bone: #2a0806; --muted: #7a665c; --amber: #b7761a; --shade: #3f7f83; }
 [data-theme="light"] .scrim { background: rgba(247, 240, 233, .72); }
 [data-theme="light"] .card.st-alert { background: color-mix(in srgb, var(--ember) 8%, var(--surface)); }
+
+/* units inside a number ("7 hr 11 min"): small and muted, numbers stay large */
+small.u { font: 500 var(--fs-label) var(--body); color: var(--muted); margin: 0 .45em 0 .2em; letter-spacing: 0; }
+small.u:last-child { margin-right: 0; }

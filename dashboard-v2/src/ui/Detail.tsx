@@ -1,3 +1,4 @@
+import { sleepDur } from "./Sleep";
 import { useEffect } from "react";
 import type { Card as CardT } from "../logic";
 import { smoothHR } from "../logic";
@@ -190,8 +191,8 @@ function Recovery({ shift, width }: { shift: Shift; width: number }) {
 
 /* ---------- everyone: readiness, why, trends, today's plan ---------- */
 
-const SIG: { k: keyof Signals; label: string; unit: string; fmt: (v: number) => string; worseUp: boolean }[] = [
-  { k: "asleep", label: "Sleep", unit: "", fmt: (v) => `${Math.floor(v / 60)}h${String(Math.round(v % 60)).padStart(2, "0")}`, worseUp: false },
+const SIG: { k: keyof Signals; label: string; unit: string; fmt: (v: number) => React.ReactNode; worseUp: boolean }[] = [
+  { k: "asleep", label: "Sleep", unit: "", fmt: sleepDur, worseUp: false },
   { k: "rhr", label: "Resting HR", unit: "bpm", fmt: (v) => `${Math.round(v)}`, worseUp: true },
   { k: "hrv", label: "HRV", unit: "ms", fmt: (v) => `${Math.round(v)}`, worseUp: false },
   { k: "rr", label: "Breathing", unit: "/min", fmt: (v) => v.toFixed(1), worseUp: true },
@@ -307,7 +308,7 @@ function ReadinessLine({ nights, dates, width }: { nights: (Night | null)[]; dat
   );
 }
 
-function Trend({ nights, k, normal, width, fmt }: { nights: (Night | null)[]; k: keyof Signals; normal: number | null; width: number; fmt: (v: number) => string }) {
+function Trend({ nights, k, normal, width, fmt }: { nights: (Night | null)[]; k: keyof Signals; normal: number | null; width: number; fmt: (v: number) => React.ReactNode }) {
   const pts: [number, number][] = nights.flatMap((n, i) => (n?.signals?.[k] != null ? [[i, n.signals[k] as number] as [number, number]] : []));
   if (pts.length < 2) return <div className="quiet">–</div>;
   const vals = pts.map((p) => p[1]).concat(normal ?? []);

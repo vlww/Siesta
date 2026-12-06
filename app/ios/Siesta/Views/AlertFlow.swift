@@ -288,13 +288,18 @@ struct BreakChecks: View {
 /// Calls the emergency contact on request (asks first, so a stray tap never places a call).
 struct CallHelpButton: View {
     @Environment(Store.self) private var store
+    @State private var asking = false
     var body: some View {
-        Button { Task { await store.callForHelp(reason: "Worker asked for help") } } label: {
+        Button { asking = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "message.fill")
                 Text("Text emergency contact").font(S.strong)
             }
             .foregroundStyle(S.ember).padding(.vertical, 12)
+        }
+        .confirmationDialog("Text \(store.contact) now?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Text \(store.contact)", role: .destructive) { Task { await store.callForHelp(reason: "Worker asked for help") } }
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
