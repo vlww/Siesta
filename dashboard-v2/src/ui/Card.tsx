@@ -1,5 +1,5 @@
 import type { Card as CardT } from "../logic";
-import { isCleared, restBands, scored } from "../logic";
+import { isCleared, restBands, scored, smoothHR } from "../logic";
 import type { Shift } from "../types";
 import { C, STATUS, clock, readinessColor, readinessText, strainColor, heatColor } from "../theme";
 import { useSize } from "./useSize";
@@ -53,7 +53,7 @@ function CardChart({ c, shift, width, height }: { c: CardT; shift: Shift | null;
   const limit = c.live ? shift?.hr_cap : c.wearer?.hr_limit ?? undefined;
   if (c.live && shift && shift.shift_state !== "off" && (shift.path.length || shift.secs?.length)) {
     const live = !!shift.secs && shift.secs.length > shift.path.length;
-    const pts: [number, number][] = live ? shift.secs! : shift.path.map((p) => [p[0], p[2]]);
+    const pts: [number, number][] = live ? smoothHR(shift.secs!) : shift.path.map((p) => [p[0], p[2]]);
     const now = Math.max(shift.minute ?? 0, pts[pts.length - 1][0]);   // the per-second line runs ahead of the last full minute
     const Y = yRange(pts.map((p) => p[1]), 20, [shift.hr_cap]);
     return (

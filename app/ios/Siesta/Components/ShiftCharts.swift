@@ -33,6 +33,7 @@ struct ChartData: Equatable {
         if band.count > 1 {   // the band's own per-second series (back-filled) replaces the HR line
             d.hr = band.map { P(t: $0.t, v: $0.hr) }
         }
+        if !secs.isEmpty || band.count > 1 { d.hr = smoothHR(d.hr) }
         d.now = max(m.minutes.last.map { $0 + 0 } ?? 0, d.hr.last?.t ?? 0, d.core.last?.t ?? 0)
         if let m0 = m.minutes.last {
             let offset = m0 - Double(m.estimates.count - 1)
@@ -48,6 +49,27 @@ struct ChartData: Equatable {
         d.stripes = zip(m.minutes, m.stripes).map { (t: $0, s: $1.s, rest: $1.rest) }
         return d
     }
+}
+
+/// Per-second heart rate for drawing: a 5-point median drops single-reading glitches, then the line may climb or
+/// fall at most 4 bpm a second, so a late batch of readings ramps up to its level instead of a vertical spike.
+/// Display only: alerts use the minute averages.
+func smoothHR(_ pts: [ChartData.P]) -> [ChartData.P] {
+    var out: [ChartData.P] = []
+    out.reserveCapacity(pts.count)
+    for i in pts.indices {
+        let w = pts[max(0, i - 2)...min(pts.count - 1, i + 2)].map(\.v).sorted()
+        var v = w[w.count / 2]
+        if let prev = out.last {
+            let dt = (pts[i].t - prev.t) * 60
+            if dt < 20 {
+                let lim = 4 * max(1, dt)
+                v = min(prev.v + lim, max(prev.v - lim, v))
+            }
+        }
+        out.append(ChartData.P(t: pts[i].t, v: v))
+    }
+    return out
 }
 
 enum Axis {
