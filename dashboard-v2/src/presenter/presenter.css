@@ -8,12 +8,36 @@ body { overflow: auto; }
 .pres-speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .pres-speeds .pbtn { text-align: center; padding: 20px 4px; }
 .pres-link { color: var(--muted); font-size: 18px; margin-top: 12px; }
-.compare { height: 100vh; padding: 64px 32px; display: flex; flex-direction: column; justify-content: center; gap: 40px; }
-.cmp-title { font: 800 64px/1 var(--display); }
-.cmp-row { display: flex; flex-direction: column; gap: 12px; }
-.cmp-label { font-size: 32px; font-weight: 600; }
 .led { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
 .led.blink { animation: ledblink 0.8s steps(2, start) infinite; }
 @keyframes ledblink { to { visibility: hidden; } }
 .pbtn.on { outline: 2px solid #8db7b9; }
-.cmp-rest { font: 800 40px/1.2 "Baloo 2", system-ui; color: #f3e9df; margin-top: 28px; }
+
+/* /presenter/compare: three ride columns, 1920x1080 */
+.cx { width: 1920px; height: 1080px; padding: 40px 48px 32px; display: grid; grid-template-columns: repeat(3, 576px); column-gap: 48px; overflow: hidden; background: var(--bg); }
+.cx-col { display: flex; flex-direction: column; min-width: 0; }
+.cx-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; padding-left: 8px; border-bottom: 1px solid var(--rule); margin-bottom: 0; }
+.cx-head h2 { font: 600 38px/1 var(--body); letter-spacing: -.01em; white-space: nowrap; }
+.cx-chip { font: 600 20px/1 var(--body); padding: 9px 14px; border: 2px solid currentColor; border-radius: 6px; white-space: nowrap; }
+.cx-chip.under { color: var(--shade); } .cx-chip.over { color: var(--ember); }
+.cx-chart { display: block; overflow: visible; }
+.cx-chart text { font-family: var(--body); font-variant-numeric: tabular-nums; }
+.cx-track { font-size: 20px; font-weight: 600; fill: var(--muted); }
+.cx-unit { font-size: 18px; font-weight: 500; fill: var(--muted); }
+.cx-tick { font-size: 20px; font-weight: 500; fill: var(--muted); }
+.cx-tick.lim { fill: var(--bone); }
+.cx-end { font-size: 26px; font-weight: 600; }
+.cx-cross { font-size: 22px; font-weight: 600; fill: var(--ember); }
+.cx-pin { font-size: 22px; font-weight: 600; fill: var(--bone); }
+@keyframes cxpop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.cx-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: cxpop 260ms ease-out forwards; }
+.cx-stripes { display: block; margin-top: 14px; }
+.cx-stats { display: grid; grid-template-columns: 1fr 1.25fr 1fr; row-gap: 20px; column-gap: 12px; margin-top: 24px; padding: 0 0 0 8px; }
+.cx-stats div { display: flex; flex-direction: column; gap: 4px; }
+.cx-stats b { font: 600 56px/1 var(--body); letter-spacing: -.02em; color: var(--bone); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cx-stats b.red { color: var(--ember); }
+.cx-stats small { font-size: 22px; font-weight: 500; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.cx-stats span { font-size: 20px; white-space: nowrap; font-weight: 500; color: var(--muted); line-height: 1.2; }
+@keyframes cxdraw { from { width: 56px; } to { width: 466px; } }
+.cx-draw { width: 56px; animation: cxdraw 5s linear 0.3s forwards; }
+.cx-end, .cx-cross, .cx-pin, .cx-tick { paint-order: stroke; stroke: var(--bg); stroke-width: 8px; stroke-linejoin: round; }
