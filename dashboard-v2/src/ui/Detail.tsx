@@ -65,8 +65,12 @@ function LiveDetail({ shift: s, nb }: { shift: Shift; nb: number | null }) {
   const [ref, size] = useSize<HTMLDivElement>();
   const w = size.w;
   const cleared = isCleared(s);
-  const pts: [number, number][] = s.secs && s.secs.length > s.path.length ? s.secs : s.path.map((p) => [p[0], p[2]]);
-  const now = s.minute ?? (pts.length ? pts[pts.length - 1][0] : 0);
+  const live = !!s.secs && s.secs.length > s.path.length;
+  const pts: [number, number][] = live ? s.secs! : s.path.map((p) => [p[0], p[2]]);
+  const now = Math.max(s.minute ?? 0, pts.length ? pts[pts.length - 1][0] : 0);   // per-second line runs ahead of the minute
+  // heart rate now: the last 10 s of the band's per-second readings (the minute value lags up to a minute)
+  const recent = live ? pts.slice(-10) : [];
+  const hrNow = recent.length ? Math.round(recent.reduce((a, q) => a + q[1], 0) / recent.length) : s.heart_rate;
   const X = shiftAxis(now);
   const hrY = yRange(pts.map((p) => p[1]).concat(s.hr_cap), 20, [], 6);
   const corePts: [number, number][] = s.path.map((p) => [p[0], p[1]]);
@@ -86,7 +90,7 @@ function LiveDetail({ shift: s, nb }: { shift: Shift; nb: number | null }) {
           <div className="lbl">{hero.sub}</div>
           <div className="hero-word" style={{ color: hero.color }}>{hero.word}</div>
         </div>
-        <Big label="Heart rate" v={s.heart_rate} unit=" bpm" color={s.heart_rate != null && s.heart_rate >= 0.9 * s.hr_cap ? C.amber : C.bone} />
+        <Big label="Heart rate" v={hrNow} unit=" bpm" color={hrNow != null && hrNow >= 0.9 * s.hr_cap ? C.amber : C.bone} />
         <Big label="Core temp" est v={s.core_temp} digits={1} unit=" °C" color={s.core_temp != null ? coreColor(s.core_temp) : undefined} />
         <Big label="Heat strain" v={s.strain} digits={1} color={s.strain != null ? strainColor(s.strain) : undefined} />
         <div className="chips">
@@ -99,7 +103,7 @@ function LiveDetail({ shift: s, nb }: { shift: Shift; nb: number | null }) {
       {w > 0 && (
         <>
           <h2 className="d-h">Heart rate <span className="lbl">limit {s.hr_cap}</span></h2>
-          <TimeChart width={w} height={300} x={X} y={{ ...hrY, label: (v) => `${v}` }} gap={3}
+          <TimeChart width={w} height={300} x={X} y={{ ...hrY, label: (v) => `${v}` }} gap={live ? 1 / 3 : 3}
             lines={[{ pts }]} limit={{ v: s.hr_cap, label: `Limit ${s.hr_cap}` }} bands={restBands(s)}
             pins={(s.alerts_log ?? []).map((a) => a.minute ?? 0)} now={pts[pts.length - 1] ?? null}
             nowColor={STATUS[s.shift_state === "alert" ? "alert" : "ok"].color} />

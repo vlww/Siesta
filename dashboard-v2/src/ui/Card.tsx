@@ -51,13 +51,13 @@ export function Barcode({ colors, width, height = 18 }: { colors: string[]; widt
 /** What the card's line shows: the live shift, today's heart rate from the band sync, or 14 nights of readiness. */
 function CardChart({ c, shift, width, height }: { c: CardT; shift: Shift | null; width: number; height: number }) {
   const limit = c.live ? shift?.hr_cap : c.wearer?.hr_limit ?? undefined;
-  if (c.live && shift && shift.shift_state !== "off" && shift.path.length) {
-    const pts: [number, number][] = shift.secs && shift.secs.length > shift.path.length
-      ? shift.secs : shift.path.map((p) => [p[0], p[2]]);
-    const now = shift.minute ?? pts[pts.length - 1][0];
+  if (c.live && shift && shift.shift_state !== "off" && (shift.path.length || shift.secs?.length)) {
+    const live = !!shift.secs && shift.secs.length > shift.path.length;
+    const pts: [number, number][] = live ? shift.secs! : shift.path.map((p) => [p[0], p[2]]);
+    const now = Math.max(shift.minute ?? 0, pts[pts.length - 1][0]);   // the per-second line runs ahead of the last full minute
     const Y = yRange(pts.map((p) => p[1]), 20, [shift.hr_cap]);
     return (
-      <TimeChart compact width={width} height={height} x={shiftAxis(now)} y={Y} gap={3}
+      <TimeChart compact width={width} height={height} x={shiftAxis(now)} y={Y} gap={live ? 1 / 3 : 3}
         lines={[{ pts }]} limit={{ v: shift.hr_cap, label: `${shift.hr_cap}` }} bands={restBands(shift)}
         pins={(shift.alerts_log ?? []).map((a) => a.minute ?? 0)} now={pts[pts.length - 1]}
         nowColor={STATUS[c.status].color === C.muted ? C.bone : STATUS[c.status].color} />

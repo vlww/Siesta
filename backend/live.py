@@ -49,6 +49,10 @@ def psi_band(v: float) -> str:
     return "Very high" if v >= 9 else "High" if v >= 7 else "Moderate" if v >= 5 else "Low"
 
 
+SEND_TIMEOUT_S = 2.0
+MINUTE_GRACE_S = 0.0   # a minute closes on the first reading past its end (later stragglers still draw)
+
+
 @dataclass
 class Session:
     source: str = "none"            # "band", "replay", "none"
@@ -92,6 +96,8 @@ class Session:
     spo2: float | None = None
     led: dict = field(default_factory=lambda: {"color": "off", "blink": False})
     secs: list[list[float]] = field(default_factory=list)   # [shift minute, hr] per raw band reading (~1/s)
+    sec_map: dict[int, float] = field(default_factory=dict) # band epoch second -> hr (sorted into secs)
+    max_t: float | None = None      # newest band timestamp seen
 
     def cone(self, minutes: int = 10) -> list[list[float]]:
         """Projected core temp for the next 10 min (heart rate continues its 3-min slope), mean ± 1.96·√v."""
@@ -207,14 +213,21 @@ class Hub:
         self.s = Session()
         self.replay_task: asyncio.Task | None = None
         self.lock = asyncio.Lock()
+        self.last_push = 0.0
 
     # ------------------------------------------------------------ transport
     async def _send(self, ws: WebSocket, msg: dict) -> None:
+        # A dead connection (a phone that slept, a closed laptop) can block a send for minutes while TCP
+        # gives up, and every command waits behind it. Give each send 2 s, then drop that connection.
         try:
-            await ws.send_text(json.dumps(msg))
-        except Exception:  # noqa: BLE001
+            await asyncio.wait_for(ws.send_text(json.dumps(msg)), timeout=SEND_TIMEOUT_S)
+        except Exception:  # noqa: BLE001  (timeout or closed)
             self.phones.discard(ws)
             self.dashes.discard(ws)
+            try:
+                await asyncio.wait_for(ws.close(), timeout=0.5)
+            except Exception:  # noqa: BLE001
+                pass
 
     async def to_phones(self, msg: dict) -> None:
         await asyncio.gather(*[self._send(w, msg) for w in list(self.phones)])
@@ -373,35 +386,57 @@ class Hub:
             self.s.breathing = float(msg["rr"])
         if msg.get("hrv"):
             self.s.last_hrv = msg["hrv"]
-        hr = msg.get("hr")
-        if hr is None or (isinstance(hr, float) and math.isnan(hr)) or hr <= 0:
-            return   # 0 = not measured
-        if msg.get("hrv"):
-            self.s.last_hrv = msg["hrv"]
         if msg.get("rr"):
             self.s.last_rr = msg["rr"]
-            self.s.breathing = float(msg["rr"])
-        if msg.get("spo2"):
-            self.s.spo2 = float(msg["spo2"])
-        t = float(msg.get("t", time.time()))
-        if msg.get("agg") != "min" and abs(t - time.time()) < 300:
-            t = time.time()   # live band: bucket by arrival, so minutes close 60 s apart even if band stamps lag or jump
-        if self.s.t0 is None:
-            self.s.t0 = t
-        if msg.get("agg") == "min":
-            minute = msg["minute"] if "minute" in msg else round((t - self.s.t0) / 60, 2)
-            await self.add_minute(minute, hr)
+        s = self.s
+        pts: list[tuple[float, float]] = []
+        for t, h in msg.get("hrs") or []:          # the band's own series: live points plus back-filled gaps
+            if h and h > 0:
+                pts.append((float(t), float(h)))
+        hr = msg.get("hr")
+        if not (hr is None or (isinstance(hr, float) and math.isnan(hr)) or hr <= 0):   # 0 = not measured
+            t = float(msg.get("t", time.time()))
+            if msg.get("agg") == "min":
+                if s.t0 is None:
+                    s.t0 = t
+                minute = msg["minute"] if "minute" in msg else round((t - s.t0) / 60, 2)
+                await self.add_minute(minute, hr)
+                return
+            pts.append((t, float(hr)))
+        if not pts:
             return
-        self.s.secs.append([round((t - self.s.t0) / 60, 4), float(hr)])
-        m = int((t - self.s.t0) // 60)
-        if self.s.bucket_min is None:
-            self.s.bucket_min = m
-        if m != self.s.bucket_min and self.s.bucket:
-            avg = sum(self.s.bucket) / len(self.s.bucket)
-            done = self.s.bucket_min
-            self.s.bucket, self.s.bucket_min = [], m
-            await self.add_minute(done, avg)
-        self.s.bucket.append(float(hr))
+        # Per-second heart rate, keyed by the band's own timestamp: readings that arrive late or out of order
+        # (Bluetooth batches, a sync after the phone slept) land where they belong instead of where they arrived.
+        for t, h in pts:
+            if s.t0 is None:
+                s.t0 = t
+                s.bucket_min = 0
+            if t < s.t0 - 1:
+                continue                            # from before this session (an earlier recording on the band)
+            s.sec_map[int(t)] = h
+            s.max_t = t if s.max_t is None else max(s.max_t, t)
+        s.secs = [[round((k - s.t0) / 60, 4), v] for k, v in sorted(s.sec_map.items())]
+        if s.status == "idle":
+            s.status = "working"   # the session shows as on from its first reading, not its first full minute
+            self.note(f"Shift started ({s.source}).")
+        # A minute closes once the band's clock is a few seconds past its end (late points still get in).
+        while s.max_t - s.t0 >= ((s.bucket_min or 0) + 1) * 60 + MINUTE_GRACE_S:
+            m = s.bucket_min or 0
+            lo = s.t0 + m * 60
+            vals = [v for k, v in s.sec_map.items() if lo <= k < lo + 60]
+            s.bucket_min = m + 1
+            if vals:
+                await self.add_minute(float(m), sum(vals) / len(vals))
+            else:   # a gap with no readings: skip straight to the next minute that has some
+                nxt = min((k for k in s.sec_map if k >= lo + 60), default=None)
+                if nxt is None:
+                    break
+                s.bucket_min = int((nxt - s.t0) // 60)
+        # dashboards redraw the live line once a second (phones compute their own per-second view)
+        now = time.time()
+        if now - self.last_push >= 1.0:
+            self.last_push = now
+            await self.to_dashes(self.snap())
 
     # ------------------------------------------------------------ server-side replay (dashboard fallback)
     async def replay(self, ride: str, speed: float = 2.0) -> None:
@@ -623,7 +658,7 @@ class Hub:
         elif cmd == "emergency":
             self.s.checkin = False
             await self.to_dashes({"type": "event", "event": "emergency", **{k: msg.get(k) for k in ("status",)}})
-        elif "hr" in msg or "hrv" in msg or "rr" in msg or "spo2" in msg:
+        elif "hr" in msg or "hrs" in msg or "hrv" in msg or "rr" in msg or "spo2" in msg:
             if self.s.source == "none":
                 self.s.source = "replay" if source == "replay" else "band"
             await self.reading(msg)

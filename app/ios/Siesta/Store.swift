@@ -153,7 +153,7 @@ final class Store {
                 }
             }
             src.onReading = { [weak self, weak src] r in if let src, src === self?.source { self?.relay(r) } }
-            src.onSeries = { [weak self] pts in self?.bandSeries = pts }
+            src.onSeries = { [weak self] pts in self?.bandSeries = pts; self?.relaySeries(pts) }
         }
         band = source.status
         pairStatus = pairSource.status
@@ -180,8 +180,10 @@ final class Store {
     var state: String { shift?.shift_state ?? "off" }
     var onShift: Bool { state != "off" || starting }
     /// Start tapped, first full minute not in yet: numbers come from the band's per-second heart rate (estimates).
-    var provisional: Bool { starting && model.minutes.isEmpty }
+    var provisional: Bool { onShift && model.minutes.isEmpty }
     var isBreak: Bool { state == "break" }
+    /// The break screen: on a break (until "Back to it" is tapped), or just cleared.
+    var showBreak: Bool { (isBreak && !wentBack) || justCleared }
     var justCleared: Bool { state == "cleared" && (model.rest.last ?? false) && !wentBack }
     /// Set by "Back to it": the server stays "cleared" until the next minute, but you've already gone back.
     var wentBack = false
@@ -472,7 +474,9 @@ final class Store {
             secTimer?.invalidate(); secTimer = nil
             Task { await refresh() }
         }
-        if st.shift_state == "break" || st.shift_state == "alert" { wentBack = false }
+        // only a new break or alert re-arms the overlay: a state message still saying "break" right after
+        // "Back to it" (the server hasn't answered yet) must not bring it back, or it takes several taps
+        if (st.shift_state == "break" || st.shift_state == "alert") && was != st.shift_state { wentBack = false }
         if st.shift_state == "alert" { raiseBreakNow() }
         if st.shift_state != "alert", case .breakNow = alarm { cancelTimers(); withAnimation(S.spring) { alarm = nil } }
         if let mnow = st.minute, mnow != lastMinute {
@@ -512,6 +516,19 @@ final class Store {
         beats.append(CACurrentMediaTime())
         lastIbi = ibi
         if beats.count > 30 { beats.removeFirst(beats.count - 30) }
+    }
+
+    /// The band's own per-second series (live points plus what it back-fills after a Bluetooth gap) goes to the
+    /// server too, each second once, so the crew view gets the band's real timing instead of arrival time.
+    @ObservationIgnored private var sentSeries: [Int: Double] = [:]
+    private func relaySeries(_ pts: [HRPoint]) {
+        guard onShift, bandLive, online, local == nil, let t0 = shiftStartEpoch else { return }
+        var out: [[Double]] = []
+        for p in pts where p.t >= t0 - 1 && p.hr > 0 {
+            let k = Int(p.t)
+            if sentSeries[k] != p.hr { sentSeries[k] = p.hr; out.append([p.t, p.hr]) }
+        }
+        if !out.isEmpty { send(["hrs": out]) }
     }
 
     private func relay(_ r: BandReading) {
@@ -619,7 +636,7 @@ final class Store {
     // MARK: shift
     func startShift(showLive: Bool = true) {
         if ws == nil { connect() }
-        secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil; lastMinute = nil
+        secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil; lastMinute = nil; sentSeries = [:]
         starting = shot == nil
         breakOver = false
         if starting {
@@ -794,7 +811,7 @@ final class Store {
         guard onboarded || shot != nil else { return }   // never interrupt onboarding / pairing
         cancelTimers()
         withAnimation(S.spring) { alarm = .calling(message: "", placed: false) }
-        var body: [String: Any] = ["reason": reason, "contact_name": contact, "buddy": crewLead,
+        var body: [String: Any] = ["reason": reason, "contact_name": contact, "contact_phone": contactPhone, "buddy": crewLead,
                                    "location": "Austin, TX"]
         if let c = model.coreNow { body["core_est"] = c }
         if let h = model.hrNow { body["hr"] = h }

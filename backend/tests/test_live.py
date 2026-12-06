@@ -61,3 +61,17 @@ def test_raw_readings_bucket_to_minutes():
         st = drain_until(ws, lambda x: x.get("type") == "state" and len(x["path"]) == 2)
         assert st["path"][0][2] == 120 and st["path"][1][2] == 130
         assert st["source"] == "band"
+
+
+def test_late_readings_land_in_order():
+    """A burst of late band points (a Bluetooth batch, a sync after the phone slept) goes where its timestamp says."""
+    hub.reset()
+    with TestClient(app) as c, c.websocket_connect("/ws/live?role=phone") as ws:
+        ws.receive_text()
+        ws.send_text(json.dumps({"t": 2_000_000, "hr": 100}))
+        ws.send_text(json.dumps({"hrs": [[2_000_000 + s, 100] for s in range(30, 0, -1)]}))   # back-filled, newest first
+        ws.send_text(json.dumps({"t": 2_000_061, "hr": 140}))
+        st = drain_until(ws, lambda x: x.get("type") == "state" and len(x["path"]) == 1)
+        assert st["path"][0][2] == 100
+        xs = [p[0] for p in hub.s.secs]
+        assert xs == sorted(xs) and len(xs) == 32

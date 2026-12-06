@@ -15,11 +15,11 @@ struct ShiftView: View {
                     if store.state == "working" || store.state == "cleared" {
                         QuietButton(title: "Take a break", color: S.shade) { store.takeOwnBreak() }
                     }
+                    PrimaryButton(title: "End session", bg: S.surface, fg: S.bone) { store.endShift() }
+                        .id("actions")
                     if let level = store.heatLevel { HeatCheck(level: level).enter(0.08).id("heat") }
                     vitals
                     live.opacity(dimmed ? 0.45 : 1).animation(S.spring, value: dimmed)
-                    PrimaryButton(title: "End session", bg: S.surface, fg: S.bone) { store.endShift() }
-                        .id("actions")
                     CallHelpButton().frame(maxWidth: .infinity).padding(.bottom, 24)
                 } else {
                     idle.enter()
