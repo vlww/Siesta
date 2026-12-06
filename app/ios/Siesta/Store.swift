@@ -40,6 +40,12 @@ final class Store {
     var recvAt = Date()
     var online = false
     var loaded = false
+    /// When today/history were last fetched; shown with the cached copy while offline.
+    var todayAt: Date?
+    /// A session the phone runs itself because the server couldn't be reached at Start.
+    var local: LocalSession?
+    /// Start pressed, first minute of heart rate not in yet.
+    var starting = false
     var alarm: Alarm?
     var leadNotified = false
     var band = BandStatus()
@@ -116,6 +122,11 @@ final class Store {
         sdk = SensorBioBandSource.isAvailable ? SensorBioBandSource() : nil
         useBackup = sdk == nil || ProcessInfo.processInfo.arguments.contains("-shot")
         if let raw = d.data(forKey: "localShifts"), let l = try? JSONDecoder().decode([PastShift].self, from: raw) { localShifts = l }
+        if ProcessInfo.processInfo.arguments.contains("-shot") == false {
+            if let raw = d.data(forKey: "cacheToday"), let t = try? JSONDecoder().decode(Today.self, from: raw) { today = t }
+            if let raw = d.data(forKey: "cacheHistory"), let h = try? JSONDecoder().decode([PastShift].self, from: raw) { history = h }
+            todayAt = d.object(forKey: "cacheAt") as? Date
+        }
         if ProcessInfo.processInfo.arguments.contains("-onboarding") { onboarded = false }
         if let s = shot, s != "welcome", s != "pair" { onboarded = true }
         for src in [sdk, backup].compactMap({ $0 }) {
@@ -281,8 +292,13 @@ final class Store {
         let q = manualHeat.map { "?hi=\(Int($0))" } ?? ""
         if let t: Today = try? await get("/api/today" + q) {
             today = shot == "baseline" ? t.asBaseline() : t
+            todayAt = .now
+            if shot == nil, let data = try? JSONEncoder().encode(t) { d.set(data, forKey: "cacheToday"); d.set(todayAt, forKey: "cacheAt") }
         }
-        if let h: [PastShift] = try? await get("/api/history") { history = h.filter { !$0.id.hasPrefix("live") } + h.filter { $0.id.hasPrefix("live") } }
+        if let h: [PastShift] = try? await get("/api/history") {
+            history = h.filter { !$0.id.hasPrefix("live") } + h.filter { $0.id.hasPrefix("live") }
+            if shot == nil, let data = try? JSONEncoder().encode(history) { d.set(data, forKey: "cacheHistory") }
+        }
         loaded = true
     }
 
@@ -325,12 +341,39 @@ final class Store {
 
     /// Sends now, or queues until the connection is back (alerts and escalations are never dropped).
     func send(_ obj: [String: Any]) {
+        if local != nil, runLocally(obj) { return }
         guard online, let ws, let data = try? JSONSerialization.data(withJSONObject: obj),
               let s = String(data: data, encoding: .utf8) else {
-            if let t = obj["type"] as? String, t != "band", t != "led" { outbox.append(obj) }
+            if let t = obj["type"] as? String, t != "band", t != "led", t != "log" { outbox.append(obj) }
             return
         }
         ws.send(.string(s)) { _ in }
+    }
+
+    /// Session commands and heart rate go to the phone's own session while it runs one; true = handled here.
+    private func runLocally(_ obj: [String: Any]) -> Bool {
+        guard var l = local else { return false }
+        switch obj["type"] as? String {
+        case nil:
+            guard let h = obj["hr"] as? Double, let t = obj["t"] as? Double else { return true }
+            let r = l.reading(t: t, hr: h)
+            local = l
+            if r.minute { apply(l.state(band: band)) }
+            if r.event == .cleared { onCleared() }           // an alert raises Break now through apply()
+        case "break":
+            l.startBreak(own: obj["from"] as? String == "self"); local = l; apply(l.state(band: band))
+        case "resume":
+            l.backToWork(); local = l; apply(l.state(band: band))
+        case "stop":
+            local = nil
+            var st = l.state(band: band); st.shift_state = "off"
+            apply(st)
+        case "start", "profile", "escalate", "ok", "collapse", "ignore":
+            break                                               // no server to tell
+        default:
+            return false                                        // band, led, log: to the server when it's back
+        }
+        return true
     }
 
     private func flush() {
@@ -342,6 +385,7 @@ final class Store {
         guard let data = text.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         let type = obj["type"] as? String, cmd = obj["cmd"] as? String
+        if local != nil, type == "state" || cmd != nil { return }   // the phone runs this session itself
         if type == "state" {
             guard let st = try? JSONDecoder().decode(ShiftState.self, from: data) else { return }
             apply(st)
@@ -376,6 +420,7 @@ final class Store {
     private func apply(_ st: ShiftState) {
         let was = shift?.shift_state
         shift = st
+        if st.shift_state != "off" { starting = false }
         if let b = st.band_source { setBackup(b == "backup") }
         if !bandLive { breathing = st.breathing; spo2 = st.spo2 }
         if st.shift_state == "alert" { alertFrom = st.break_from == "lead" ? "lead" : alertFrom } else if st.shift_state != "break" { alertFrom = nil }
@@ -485,7 +530,14 @@ final class Store {
     // MARK: shift
     func startShift() {
         if ws == nil { connect() }
-        secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil
+        secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil; lastMinute = nil
+        starting = shot == nil
+        if !online && shot == nil {
+            // no server: run the session here from the band's heart rate
+            if sdk != nil { setBackup(false) }
+            local = LocalSession(age: age)
+            BandLog.say("start session on the phone (offline)")
+        }
         send(["type": "profile", "age": age])
         send(["type": "start"])
         let realBand = sdk != nil
@@ -497,6 +549,7 @@ final class Store {
     func endShift() {
         let rec = ShiftSummary(model: model, start: shiftStartEpoch.map { Date(timeIntervalSince1970: $0) } ?? .now,
                                end: .now, alerts: shift?.alerts_log ?? [])
+        starting = false
         source.stopRecording()
         send(["type": "stop"])
         activity.end()
@@ -626,6 +679,8 @@ final class Store {
         if let h = model.hrNow { body["hr"] = h }
         if let r: EmergencyResult = try? await post("/api/emergency", body) {
             alarm = .calling(message: r.message, placed: !r.simulated)
+        } else {
+            alarm = .calling(message: "No network. Call \(contact) yourself.", placed: false)
         }
     }
 
