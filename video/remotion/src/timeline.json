@@ -24,7 +24,7 @@
      "t": "dim",
      "at": 0,
      "end": 20.988,
-     "op": 0.65
+     "op": 0.72
     },
     {
      "t": "stat",
@@ -35,17 +35,103 @@
      "label": "Americans die from heat every year (est.)",
      "source": "Source: NPR / Boston University",
      "x": 960,
-     "y": 540
+     "y": 250
+    },
+    {
+     "t": "iconbox",
+     "icon": "people",
+     "at": 2.1100000000000003,
+     "end": 8.54,
+     "x": 260,
+     "y": 480,
+     "w": 440,
+     "h": 400,
+     "label": "Every year, in the US"
+    },
+    {
+     "t": "iconbox",
+     "icon": "worker",
+     "at": 4.72,
+     "end": 8.54,
+     "x": 740,
+     "y": 480,
+     "w": 440,
+     "h": 400,
+     "label": "Construction workers"
+    },
+    {
+     "t": "iconbox",
+     "icon": "runner",
+     "at": 5.62,
+     "end": 8.54,
+     "x": 1220,
+     "y": 480,
+     "w": 440,
+     "h": 400,
+     "label": "Athletes"
     },
     {
      "t": "stat",
      "at": 8.54,
-     "end": 15.04,
+     "end": 11.98,
      "pre": "Top ",
      "num": 3,
      "label": "causes of death in high school sports",
      "x": 960,
-     "y": 540
+     "y": 250
+    },
+    {
+     "t": "iconbox",
+     "icon": "football",
+     "at": 8.639999999999999,
+     "end": 11.98,
+     "x": 260,
+     "y": 480,
+     "w": 440,
+     "h": 400
+    },
+    {
+     "t": "iconbox",
+     "icon": "basketball",
+     "at": 8.84,
+     "end": 11.98,
+     "x": 740,
+     "y": 480,
+     "w": 440,
+     "h": 400
+    },
+    {
+     "t": "iconbox",
+     "icon": "baseball",
+     "at": 9.04,
+     "end": 11.98,
+     "x": 1220,
+     "y": 480,
+     "w": 440,
+     "h": 400
+    },
+    {
+     "t": "iconbox",
+     "icon": "heat",
+     "at": 11.98,
+     "end": 15.04,
+     "x": 380,
+     "y": 290,
+     "w": 560,
+     "h": 500,
+     "head": "Texas",
+     "label": "Extremely hot"
+    },
+    {
+     "t": "iconbox",
+     "icon": "worker",
+     "at": 13.52,
+     "end": 15.04,
+     "x": 980,
+     "y": 290,
+     "w": 560,
+     "h": 500,
+     "label": "Working outside"
     },
     {
      "t": "hb",
@@ -53,7 +139,42 @@
      "end": 20.988,
      "strike": 17.72,
      "x": 960,
-     "y": 540
+     "y": 250
+    },
+    {
+     "t": "iconbox",
+     "icon": "capitol",
+     "at": 15.239999999999998,
+     "end": 20.988,
+     "x": 260,
+     "y": 480,
+     "w": 440,
+     "h": 400,
+     "label": "State law"
+    },
+    {
+     "t": "iconbox",
+     "icon": "nowater",
+     "at": 17.08,
+     "end": 20.988,
+     "x": 740,
+     "y": 480,
+     "w": 440,
+     "h": 400,
+     "strike": 17.72,
+     "label": "No required water breaks",
+     "labelSize": 28
+    },
+    {
+     "t": "iconbox",
+     "icon": "worker",
+     "at": 19.06,
+     "end": 20.988,
+     "x": 1220,
+     "y": 480,
+     "w": 440,
+     "h": 400,
+     "label": "Construction workers"
     }
    ],
    "dip": false,
@@ -69,7 +190,8 @@
      "src": "1b",
      "at": 0,
      "end": 11.872,
-     "frm": 3.6,
+     "frm": 0.0,
+     "rate": 1.289,
      "box": [
       0,
       0,
@@ -82,7 +204,8 @@
      "at": 3.16,
      "end": 10.22,
      "text": "15 wearers \u00b7 14 nights \u00b7 Sensor Bio data",
-     "dot": "#8db7b9"
+     "dot": "#8db7b9",
+     "bottom": true
     },
     {
      "t": "dim",
@@ -123,12 +246,70 @@
      "h": 972
     },
     {
-     "t": "weather",
+     "t": "iconbox",
+     "icon": "heat",
      "at": 2.4,
-     "line2": 3.96,
      "end": 8.66,
-     "x": 900,
-     "y": 380
+     "x": 860,
+     "y": 230,
+     "w": 470,
+     "h": 520,
+     "head": "Weather app",
+     "label": "How hot it is"
+    },
+    {
+     "t": "iconbox",
+     "icon": "you",
+     "at": 3.96,
+     "end": 8.66,
+     "x": 1370,
+     "y": 230,
+     "w": 470,
+     "h": 520,
+     "head": "Siesta",
+     "headColor": "#ef7a2a",
+     "accent": "#ef7a2a",
+     "label": "How much heat you can take",
+     "labelSize": 29
+    },
+    {
+     "t": "card",
+     "src": "band/led-green.jpg",
+     "at": 8.66,
+     "end": 10.66,
+     "box": [
+      850,
+      300,
+      330,
+      330
+     ],
+     "tilt": -3
+    },
+    {
+     "t": "card",
+     "src": "band/led-red.jpg",
+     "at": 8.78,
+     "end": 10.66,
+     "box": [
+      1200,
+      270,
+      330,
+      330
+     ],
+     "label": "Sensor Bio band"
+    },
+    {
+     "t": "card",
+     "src": "band/led-blue.jpg",
+     "at": 8.9,
+     "end": 10.66,
+     "box": [
+      1550,
+      300,
+      330,
+      330
+     ],
+     "tilt": 3
     },
     {
      "t": "phone",
@@ -137,7 +318,7 @@
      "at": 10.66,
      "end": 12.62,
      "x": 880,
-     "y": 170,
+     "y": 120,
      "h": 740,
      "slide": "up"
     },
@@ -148,9 +329,27 @@
      "at": 10.91,
      "end": 12.62,
      "x": 1290,
-     "y": 170,
+     "y": 120,
      "h": 740,
      "slide": "up"
+    },
+    {
+     "t": "label",
+     "text": "Live Activity",
+     "at": 10.76,
+     "end": 12.62,
+     "x": 880,
+     "y": 876,
+     "w": 342
+    },
+    {
+     "t": "label",
+     "text": "Phone Widget",
+     "at": 11.01,
+     "end": 12.62,
+     "x": 1290,
+     "y": 876,
+     "w": 342
     },
     {
      "t": "video",
@@ -196,7 +395,7 @@
      "t": "phone",
      "src": "3_screenrec",
      "at": 6.54,
-     "end": 7.62,
+     "end": 8.620000000000001,
      "frm": 23.3,
      "x": 110,
      "y": 54,
@@ -221,7 +420,7 @@
      "t": "video",
      "src": "3_camera",
      "at": 6.54,
-     "end": 7.62,
+     "end": 8.620000000000001,
      "frm": 23.3,
      "box": [
       600,
@@ -234,7 +433,7 @@
     {
      "t": "chip",
      "at": 1.76,
-     "end": 7.62,
+     "end": 8.620000000000001,
      "text": "Sensor Bio SDK \u00b7 Bluetooth",
      "dot": "#4a8fe0",
      "x": 600,
@@ -243,7 +442,7 @@
     {
      "t": "tag",
      "at": 5.42,
-     "end": 7.62,
+     "end": 8.620000000000001,
      "color": "#4a8fe0",
      "label": "BLUE \u00b7 Connected",
      "x": 1380,
@@ -252,7 +451,7 @@
     {
      "t": "phone",
      "src": "2a",
-     "at": 7.62,
+     "at": 8.620000000000001,
      "end": 10.36,
      "frm": 0,
      "x": 330,
@@ -297,6 +496,12 @@
      "y": 250,
      "head": "Sensor Bio API",
      "dot": "#8db7b9",
+     "glyphs": [
+      "sleep",
+      "heart",
+      "wave",
+      "breath"
+     ],
      "items": [
       [
        "Sleep",
@@ -317,24 +522,40 @@
      ]
     },
     {
-     "t": "chip",
-     "at": 22.84,
+     "t": "iconbox",
+     "icon": "bars",
+     "at": 20.63,
      "end": 29.82,
-     "text": "NWS hourly heat index",
-     "dot": "#ef7a2a",
-     "x": 900,
-     "y": 250
+     "x": 880,
+     "y": 110,
+     "w": 450,
+     "h": 400,
+     "head": "Today's heat",
+     "label": "NWS hourly heat index"
+    },
+    {
+     "t": "iconbox",
+     "icon": "dayone",
+     "at": 24.6,
+     "end": 29.82,
+     "x": 1370,
+     "y": 110,
+     "w": 450,
+     "h": 400,
+     "head": "Day one",
+     "headColor": "#e0401c",
+     "label": "First day on the job"
     },
     {
      "t": "stat",
-     "at": 24.6,
+     "at": 24.75,
      "end": 29.82,
      "pre": "~",
      "frac": "\u00bd",
      "label": "of workplace heat deaths happen on day 1",
      "source": "Source: OSHA",
-     "x": 1300,
-     "y": 560
+     "x": 1350,
+     "y": 730
     },
     {
      "t": "arrow",
@@ -359,9 +580,9 @@
      "t": "phone",
      "src": "4_screenrec",
      "at": 0,
-     "end": 5.36,
+     "end": 17.487000000000002,
      "frm": 3.0,
-     "x": 560,
+     "x": 110,
      "y": 54,
      "h": 972,
      "slide": null
@@ -372,29 +593,24 @@
      "end": 6.5600000000000005,
      "text": "Live \u00b7 1 reading per second",
      "dot": "#e0401c",
-     "x": 1110,
+     "x": 660,
      "y": 500
     },
     {
-     "t": "video",
-     "src": "4_camera",
-     "at": 5.36,
-     "end": 17.487000000000002,
-     "frm": 20,
-     "box": [
-      0,
-      0,
-      1920,
-      1080
-     ]
+     "t": "formula",
+     "at": 8.08,
+     "end": 11.62,
+     "x": 660,
+     "y": 120
     },
     {
      "t": "chip",
      "at": 6.74,
      "end": 11.62,
-     "text": "Core temp (est.) \u00b7 US Army heat-strain model",
+     "text": "Core temp (est.)",
      "dot": "#f2b45a",
-     "bottom": true
+     "x": 660,
+     "y": 560
     },
     {
      "t": "tag",
@@ -402,15 +618,15 @@
      "end": 11.62,
      "color": "#8db7b9",
      "label": "No thermometer",
-     "x": 1300,
-     "y": 640
+     "x": 660,
+     "y": 660
     },
     {
      "t": "timeline",
      "at": 11.62,
      "brk": 15.38,
      "end": 17.487000000000002,
-     "x": 1240,
+     "x": 860,
      "y": 300
     }
    ],
@@ -557,14 +773,11 @@
      ]
     },
     {
-     "t": "dip",
-     "at": 30.38,
-     "frames": 2
-    },
-    {
      "t": "later",
      "at": 30.38,
-     "end": 31.38
+     "end": 31.38,
+     "x": 48,
+     "y": 292
     },
     {
      "t": "phone",
@@ -600,6 +813,45 @@
      "slide": "left"
     },
     {
+     "t": "bandicon",
+     "at": 0,
+     "end": 35.849,
+     "x": 48,
+     "y": 40,
+     "states": [
+      [
+       0,
+       null,
+       "Band"
+      ],
+      [
+       6.0,
+       "#3fbf6a",
+       "Green"
+      ],
+      [
+       15.94,
+       "#f2c84b",
+       "Yellow"
+      ],
+      [
+       18.099999999999998,
+       "#e0401c",
+       "Red"
+      ],
+      [
+       27.999999999999975,
+       "#4a8fe0",
+       "Blue"
+      ],
+      [
+       32.3,
+       "#9b6bd6",
+       "Purple"
+      ]
+     ]
+    },
+    {
      "t": "chip",
      "at": 0.92,
      "end": 8.3,
@@ -631,8 +883,8 @@
      "end": 27.999999999999975,
      "color": "#e0401c",
      "label": "RED \u00b7 Break now",
-     "x": 1080,
-     "y": 840
+     "x": 760,
+     "y": 770
     },
     {
      "t": "chip",
@@ -648,8 +900,8 @@
      "end": 30.38,
      "color": "#4a8fe0",
      "label": "BLUE \u00b7 On break",
-     "x": 1080,
-     "y": 840
+     "x": 760,
+     "y": 770
     },
     {
      "t": "tag",
@@ -994,7 +1246,62 @@
      "t": "dim",
      "at": 0,
      "end": 14.52,
-     "op": 0.6
+     "op": 0.72
+    },
+    {
+     "t": "iconbox",
+     "icon": "nap",
+     "at": 3.34,
+     "end": 8.76,
+     "x": 260,
+     "y": 320,
+     "w": 440,
+     "h": 440,
+     "label": "A short rest or nap"
+    },
+    {
+     "t": "iconbox",
+     "icon": "clock",
+     "at": 5.22,
+     "end": 8.76,
+     "x": 740,
+     "y": 320,
+     "w": 440,
+     "h": 440,
+     "label": "Even a small break"
+    },
+    {
+     "t": "iconbox",
+     "icon": "heart",
+     "at": 7.1,
+     "end": 8.76,
+     "x": 1220,
+     "y": 320,
+     "w": 440,
+     "h": 440,
+     "label": "Can save a life"
+    },
+    {
+     "t": "iconbox",
+     "icon": "early",
+     "at": 9.26,
+     "end": 14.52,
+     "x": 420,
+     "y": 300,
+     "w": 520,
+     "h": 480,
+     "label": "Catch it early"
+    },
+    {
+     "t": "iconbox",
+     "icon": "combo",
+     "at": 11.5,
+     "end": 14.52,
+     "x": 980,
+     "y": 300,
+     "w": 520,
+     "h": 480,
+     "label": "Sensor Bio + Siesta"
     },
     {
      "t": "wordmark",
@@ -1098,42 +1405,42 @@
    "e": 25.258,
    "text": "data from 15 people.",
    "sec": 2,
-   "raise": false
+   "raise": true
   },
   {
    "s": 25.688,
    "e": 26.758,
    "text": "In those two weeks,",
    "sec": 2,
-   "raise": false
+   "raise": true
   },
   {
    "s": 26.808,
    "e": 28.568,
    "text": "more than half had at least one morning",
    "sec": 2,
-   "raise": false
+   "raise": true
   },
   {
    "s": 28.568,
    "e": 29.988,
    "text": "when working in the heat would have",
    "sec": 2,
-   "raise": false
+   "raise": true
   },
   {
    "s": 29.988,
    "e": 30.798,
    "text": "been dangerous,",
    "sec": 2,
-   "raise": false
+   "raise": true
   },
   {
    "s": 31.068,
    "e": 32.318,
    "text": "and nothing would have told them.",
    "sec": 2,
-   "raise": false
+   "raise": true
   },
   {
    "s": 33.16,
@@ -1231,14 +1538,14 @@
    "e": 57.682,
    "text": "Every morning,",
    "sec": 4,
-   "raise": false
+   "raise": true
   },
   {
    "s": 57.732,
    "e": 59.202,
    "text": "you get a heat readiness score.",
    "sec": 4,
-   "raise": false
+   "raise": true
   },
   {
    "s": 59.672,
@@ -1378,28 +1685,28 @@
    "e": 92.697,
    "text": "it estimates your core body temperature",
    "sec": 5,
-   "raise": true
+   "raise": false
   },
   {
    "s": 92.697,
    "e": 94.747,
    "text": "using the US Army's heat strain model,",
    "sec": 5,
-   "raise": true
+   "raise": false
   },
   {
    "s": 94.797,
    "e": 96.027,
    "text": "no thermometer needed.",
    "sec": 5,
-   "raise": true
+   "raise": false
   },
   {
    "s": 96.617,
    "e": 97.957,
    "text": "It predicts when you'll cross the danger",
    "sec": 5,
-   "raise": true
+   "raise": false
   },
   {
    "s": 97.957,
@@ -1923,20 +2230,6 @@
    "s": 227.632,
    "e": 228.902,
    "text": "does just that.",
-   "sec": 11,
-   "raise": false
-  },
-  {
-   "s": 229.212,
-   "e": 229.902,
-   "text": "Siesta.",
-   "sec": 11,
-   "raise": false
-  },
-  {
-   "s": 230.212,
-   "e": 232.242,
-   "text": "A short break at the right time.",
    "sec": 11,
    "raise": false
   }

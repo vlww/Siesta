@@ -522,11 +522,3 @@ and Sensor Bio combined with Siesta
 00:03:47,632 --> 00:03:48,902
 does just that.
 
-132
-00:03:49,212 --> 00:03:49,902
-Siesta.
-
-133
-00:03:50,212 --> 00:03:52,242
-A short break at the right time.
-

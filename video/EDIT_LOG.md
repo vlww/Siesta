@@ -139,25 +139,33 @@ and the new `remotion/src/Icons.tsx`. `timeline.json` has not been regenerated.
 - **Band clip:** captions on in `Band` (not in `BandNoVoice`).
 - **Music:** `scripts/music.py` synthesizes a calm pad + bells to `build/audio/music.wav` (−20 LUFS). `Main` plays it at
   0.2 under the voice and 0.48 in the gaps.
-- **S2 (0:28):** 1b now plays as one continuous take from just after the tab click, sped up (about ×1.1) so the rest of
-  the clip spans the whole section. If the jump is inside the recording itself, this will not remove it: check on the footage.
-- **S5 (1:35):** the 4_camera shot is gone (it showed the wearer's face). The phone's live screen stays on the left for the
-  whole section; the formula card, "Core temp (est.)", "No thermometer" and the break graphic sit on the right.
-- **S7 (2:21):** removed the 2-frame dip on "finally" (it read as a black frame). It is now a hard cut with the "Later" label.
-- **Voice:** new `scripts/deecho.py` (spectral denoise + gentle downward expander + loudness back to −16 LUFS). It keeps
-  each file's length, so word timings stay valid, and keeps the original as `build/audio/N_echo.wav`. Tested only on a
-  synthetic echoey signal (gaps about 10 dB quieter, speech level unchanged). Not yet heard on the real voice.
 - **Thumbnail:** `brand/siesta_devpost_16x9.png` (3000×1688), a crop of the 3×2 file.
-- **Checked:** every new overlay rendered as a still against flat-color placeholder footage with word times approximated
-  from the old captions. Layout and animation are fine; positions against the real frames are NOT checked.
 
-### To finish on the machine that has `clips/`, `audio/` and `build/`
-```bash
-cp scripts/timeline.py build/timeline.py
-$PY scripts/deecho.py            # listen to build/audio/1.wav; to undo, copy N_echo.wav back over N.wav
-$PY scripts/timeline.py          # regenerates timeline.json + srt
-$PY scripts/music.py             # build/audio/music.wav (needs numpy + scipy)
-ln -s ../../../devpost/gallery/src remotion/public/band     # if missing
-```
-Then check stills (hook 0:06, 0:10, 0:19; S3 0:40–0:45; S4 1:12–1:16; S5 1:34; S7 with the band icon; S11) and run the
-four renders from HANDOFF.md. `Band` now has captions and the band icon; `BandNoVoice` has the icon, no captions.
+## Pass 4 finished on the real footage (Dec 6, afternoon)
+The media came over from GitHub (LFS), so everything above was checked on real frames and rendered.
+- **S2 (0:28):** the "cut" is in the recording itself: the cursor sweeps across five cells in about 0.4 s (clip time
+  10.2–10.6), so the tooltip flickers Steven → Julian → Vasu → Avon → Toyeshh. As asked, 1b now plays as one whole take
+  from 0 (crew grid, tab click, hovers) to 15.3 s at ×1.29 to span the section. The flicker is still there, just shorter.
+  The macOS screenshot toolbar fades in at about 15.5 s, so the clip must stop at 15.3.
+- **S5 (1:35):** the 4_camera laptop shot shows the wearer's chin and neck above the screen, so it is gone. The phone's live
+  screen (4_screenrec) stays on the left for the whole section; formula card, "Core temp (est.)", "No thermometer" and
+  the break graphic sit on the right.
+- **S7 (2:21):** confirmed in the old render: the 2-frame dip on "finally" gave two near-black frames. Removed; hard cut
+  with the "Later" label. "BLUE · On break" moved to (760, 770) so the raised caption does not cover it.
+- **Voice:** `scripts/deecho.py` run on all 11 sections (spectral denoise + gentle downward expander + back to −16 LUFS).
+  Lengths unchanged, so word timings are valid. Measured: speech level unchanged, quiet parts 4–10 dB lower. It is tail
+  suppression, not true de-reverb, and has NOT been listened to. Originals: `build/audio/N_echo.wav` (untracked); to undo,
+  copy them back over `N.wav` and re-render.
+- **Captions:** the S2 chip now counts as a bottom overlay, so the caption moves above it.
+- **Music:** `build/audio/music.wav` from `scripts/music.py` (untracked, regenerate with the script).
+- **Checked on stills:** hook boxes, S2, S3 icon boxes / band photos / labels, S4 hold + icon boxes, S5, S7 band icon in
+  every color, S11 boxes, wordmark without captions, and the `Band` composition with captions + icon.
+- "RED · Break now" also moved to (760, 770), clear of the raised caption.
+
+### Pass 4 final render (14:26)
+- `output/siesta_devpost.mp4` and `_captioned.mp4`: 3:57.4, 1920×1080, 30 fps, H.264 CRF 18, AAC 192k, faststart, −16.1 LUFS.
+- `output/siesta_band_clip.mp4` (35.8 s, captions + band icon) and `_novoice.mp4` (36.8 s, band icon, no captions).
+- Rendered in one chunk per section (`--frames`, muted) and concatenated, with the audio rendered once as WAV and muxed.
+  A single full-length render stalled on this machine (Chrome timeout near frame 6113 after 30 min at concurrency 8);
+  chunks at `--concurrency=6 --timeout=120000` took about 13 min per cut.
+- Not committed (regenerable or scratch): `build/audio/music.wav`, `build/audio/N_echo.wav`, `build/final/chunks/`.

@@ -72,11 +72,11 @@ section(1, L1, [
 
 # ---------------- 2 · The finding ----------------
 L2 = base_len(2)
-frm2 = EV("1b")["readiness_tab_click"] + 0.4
-rate2 = max(1.0, round((CD("1b") - 0.1 - frm2) / L2, 3))        # one continuous take, sped up so the rest of the clip spans the whole section (no cut)
+frm2, clean2 = 0.0, 15.3                                       # the macOS screenshot toolbar fades in at about 15.5 s
+rate2 = round((clean2 - frm2) / L2, 3)                          # the whole take (crew grid, tab click, hovers), sped up to span the section
 section(2, L2, [
     dict(t="video", src="1b", at=0, end=L2, frm=frm2, rate=rate2, box=[0, 0, 1920, 1088]),
-    dict(t="chip", at=w(2, "15"), end=w(2, "nothing"), text="15 wearers · 14 nights · Sensor Bio data", dot=SHADE),
+    dict(t="chip", at=w(2, "15"), end=w(2, "nothing"), text="15 wearers · 14 nights · Sensor Bio data", dot=SHADE, bottom=True),
     dict(t="dim", at=w(2, "nothing"), end=L2, op=0.7, fade=0.4),
     dict(t="stat", at=w(2, "more"), end=L2, pre="", num=8, suf=" of 15", label="had a dangerous morning", x=1540, y=290, backing=True),
 ])
@@ -213,9 +213,9 @@ section(7, L7, [
     dict(t="chip", at=w(7, "uses"), end=segA_end, text="Sensor Bio SDK · LED + haptics", dot=SHADE, bottom=True),
     dict(t="tag", at=w(7, "Green"), end=segA_end, color=GREEN, label="GREEN · On track", x=1450, y=560),
     dict(t="tag", at=yel, end=segD_to, color=YELLOW, label="YELLOW · Strain rising", x=1420, y=830),
-    dict(t="tag", at=red_land, end=blue_land, color=RED, label="RED · Break now", x=1080, y=840),
+    dict(t="tag", at=red_land, end=blue_land, color=RED, label="RED · Break now", x=760, y=770),
     dict(t="chip", at=w(7, "crew"), end=fin, text="Sent from the crew dashboard", dot=RED, bottom=True),
-    dict(t="tag", at=blue_land, end=fin, color=BLUE, label="BLUE · On break", x=1080, y=840),
+    dict(t="tag", at=blue_land, end=fin, color=BLUE, label="BLUE · On break", x=760, y=770),
     dict(t="tag", at=purple_at, end=L7, color=PURPLE, label="PURPLE · Cleared", x=1380, y=930),
 ])
 S7 = dict(segA_from=segA_from, segB=(segB_from, segB_src_end), segC=(segC_at, segC_from, segC_to), segD=(segD_at, segD_cam),
