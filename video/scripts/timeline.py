@@ -29,6 +29,12 @@ def w(sec, word, n=1, end=False):
 PH_H = 972                      # phone panel height, 90% of 1080
 def phone_w(h): return round(h * 666 / 1440)
 
+def row(n, bw, gap=40):
+    """Left edges of n boxes of width bw, centred on the canvas."""
+    x0 = (1920 - n * bw - (n - 1) * gap) / 2
+    return [round(x0 + i * (bw + gap)) for i in range(n)]
+def box(icon, at, end, x, y, bw, bh, **kw): return dict(t="iconbox", icon=icon, at=at, end=end, x=x, y=y, w=bw, h=bh, **kw)
+
 sections = []
 def section(n, length, els, dip=True):
     sections.append(dict(n=n, len=round(length, 3), audio=f"audio/{n}.wav", els=els, dip=dip))
@@ -36,19 +42,40 @@ def base_len(n): return ADUR[n] + LEAD + TAIL
 
 # ---------------- 1 · Hook ----------------
 L1 = base_len(1)
+h_top, h_tx, h_hb = w(1, "top"), w(1, "Texas"), w(1, "House")
+HY, HH, HW = 480, 400, 440                      # hook boxes: one row under the headline number
+x3 = row(3, HW)
+x2 = row(2, 560)
 section(1, L1, [
     dict(t="video", src="1a", at=0, end=L1, frm=0, box=[0, 0, 1920, 1088]),
-    dict(t="dim", at=0, end=L1, op=0.65),
-    dict(t="stat", at=w(1, "9"), end=w(1, "top"), pre="~", num=9000, label="Americans die from heat every year (est.)",
-         source="Source: NPR / Boston University", x=960, y=540),
-    dict(t="stat", at=w(1, "top"), end=w(1, "House"), pre="Top ", num=3, label="causes of death in high school sports", x=960, y=540),
-    dict(t="hb", at=w(1, "House"), end=L1, strike=w(1, "can't"), x=960, y=540),
+    dict(t="dim", at=0, end=L1, op=0.72),
+    # 9,000 a year; construction workers; athletes
+    dict(t="stat", at=w(1, "9"), end=h_top, pre="~", num=9000, label="Americans die from heat every year (est.)",
+         source="Source: NPR / Boston University", x=960, y=250),
+    box("people", w(1, "9") + 0.25, h_top, x3[0], HY, HW, HH, label="Every year, in the US"),
+    box("worker", w(1, "Construction"), h_top, x3[1], HY, HW, HH, label="Construction workers"),
+    box("runner", w(1, "athletes"), h_top, x3[2], HY, HW, HH, label="Athletes"),
+    # top 3 in high school sports
+    dict(t="stat", at=h_top, end=h_tx, pre="Top ", num=3, label="causes of death in high school sports", x=960, y=250),
+    box("football", h_top + 0.1, h_tx, x3[0], HY, HW, HH),
+    box("basketball", h_top + 0.3, h_tx, x3[1], HY, HW, HH),
+    box("baseball", h_top + 0.5, h_tx, x3[2], HY, HW, HH),
+    # Texas heat
+    box("heat", h_tx, h_hb, x2[0], 290, 560, 500, head="Texas", label="Extremely hot"),
+    box("worker", w(1, "extremely"), h_hb, x2[1], 290, 560, 500, label="Working outside"),
+    # HB 2127
+    dict(t="hb", at=h_hb, end=L1, strike=w(1, "can't"), x=960, y=250),
+    box("capitol", h_hb + 0.2, L1, x3[0], HY, HW, HH, label="State law"),
+    box("nowater", w(1, "cities"), L1, x3[1], HY, HW, HH, strike=w(1, "can't"), label="No required water breaks", labelSize=28),
+    box("worker", w(1, "construction", 2), L1, x3[2], HY, HW, HH, label="Construction workers"),
 ])
 
 # ---------------- 2 · The finding ----------------
 L2 = base_len(2)
+frm2 = EV("1b")["readiness_tab_click"] + 0.4
+rate2 = max(1.0, round((CD("1b") - 0.1 - frm2) / L2, 3))        # one continuous take, sped up so the rest of the clip spans the whole section (no cut)
 section(2, L2, [
-    dict(t="video", src="1b", at=0, end=L2, frm=EV("1b")["readiness_tab_click"] + 0.4, box=[0, 0, 1920, 1088]),
+    dict(t="video", src="1b", at=0, end=L2, frm=frm2, rate=rate2, box=[0, 0, 1920, 1088]),
     dict(t="chip", at=w(2, "15"), end=w(2, "nothing"), text="15 wearers · 14 nights · Sensor Bio data", dot=SHADE),
     dict(t="dim", at=w(2, "nothing"), end=L2, op=0.7, fade=0.4),
     dict(t="stat", at=w(2, "more"), end=L2, pre="", num=8, suf=" of 15", label="had a dangerous morning", x=1540, y=290, backing=True),
@@ -58,11 +85,20 @@ section(2, L2, [
 L3 = base_len(3)
 cut3 = w(3, "dashboard")
 px3 = 300
+wk3, mob3 = w(3, "Workers"), w(3, "mobile")
 section(3, L3, [
     dict(t="phone", src="2a", at=0, end=cut3, frm=0, x=px3, y=54, h=PH_H),
-    dict(t="weather", at=w(3, "weather"), line2=w(3, "Siesta", 2), end=w(3, "Workers"), x=900, y=380),
-    dict(t="phone", src="photos/2f_lockscreenliveactivity.jpg", img=True, at=w(3, "mobile"), end=cut3, x=880, y=170, h=740, slide="up"),
-    dict(t="phone", src="photos/2f_homescreenwidget.jpg", img=True, at=w(3, "mobile") + 0.25, end=cut3, x=1290, y=170, h=740, slide="up"),
+    # weather app vs Siesta, as two icon boxes
+    box("heat", w(3, "weather"), wk3, 860, 230, 470, 520, head="Weather app", label="How hot it is"),
+    box("you", w(3, "Siesta", 2), wk3, 1370, 230, 470, 520, head="Siesta", headColor=ORANGE, accent=ORANGE, label="How much heat you can take", labelSize=29),
+    # the band itself, from our own photos (devpost/gallery/src, linked as public/band)
+    dict(t="card", src="band/led-green.jpg", at=wk3, end=mob3, box=[850, 300, 330, 330], tilt=-3),
+    dict(t="card", src="band/led-red.jpg", at=wk3 + 0.12, end=mob3, box=[1200, 270, 330, 330], label="Sensor Bio band"),
+    dict(t="card", src="band/led-blue.jpg", at=wk3 + 0.24, end=mob3, box=[1550, 300, 330, 330], tilt=3),
+    dict(t="phone", src="photos/2f_lockscreenliveactivity.jpg", img=True, at=mob3, end=cut3, x=880, y=120, h=740, slide="up"),
+    dict(t="phone", src="photos/2f_homescreenwidget.jpg", img=True, at=mob3 + 0.25, end=cut3, x=1290, y=120, h=740, slide="up"),
+    dict(t="label", text="Live Activity", at=mob3 + 0.1, end=cut3, x=880, y=876, w=phone_w(740)),
+    dict(t="label", text="Phone Widget", at=mob3 + 0.35, end=cut3, x=1290, y=876, w=phone_w(740)),
     dict(t="video", src="1a", at=cut3, end=L3, frm=10, box=[0, 0, 1920, 1088]),
     dict(t="chip", at=cut3, end=L3, text="Crew dashboard", dot=SHADE),
 ])
@@ -73,7 +109,7 @@ blue_at = w(4, "blue")
 off3 = EV("3_camera")["band_blue_blinking"] - blue_at       # clip time at section 0 (phone and camera share a clock)
 jump = w(4, "connected")
 paired = 23.3
-partB = w(4, "Every")
+partB = w(4, "Every") + 1.0                                    # the pairing shot holds 1 s into "Every morning" so the cut is not abrupt
 cam_box = [600, 190, 1240, 698]                              # 1920x1080 camera fit into the right half (scaled down, not cropped)
 def cam_pt(x, y): return round(cam_box[0] + x * cam_box[2] / 1920), round(cam_box[1] + y * cam_box[3] / 1080)
 lx, ly = cam_pt(*[1300, 450])
@@ -98,11 +134,12 @@ section(4, L4, [
     dict(t="phone", src="2a", at=s_using, end=fast_end, frm=6.5, rate=fast_rate, x=pB_x, y=54, h=PH_H, slide=None),
     dict(t="badge", at=s_using, end=fast_end, text=f"×{fast_rate}"),
     dict(t="phone", src="2a", at=fast_end, end=L4, frm=16.0, x=pB_x, y=54, h=PH_H, slide=None),
-    dict(t="stack", at=w(4, "SensorBio", 2), end=w(4, "Then"), x=900, y=250, head="Sensor Bio API", dot=SHADE,
+    dict(t="stack", at=w(4, "SensorBio", 2), end=w(4, "Then"), x=900, y=250, head="Sensor Bio API", dot=SHADE, glyphs=["sleep", "heart", "wave", "breath"],
          items=[["Sleep", w(4, "sleep")], ["Resting HR", w(4, "resting")], ["HRV", w(4, "heart", 2)], ["Breathing rate", w(4, "breathing")]]),
-    dict(t="chip", at=w(4, "National"), end=w(4, "Siesta", 2), text="NWS hourly heat index", dot=ORANGE, x=900, y=250),
-    dict(t="stat", at=w(4, "half"), end=w(4, "Siesta", 2), pre="~", frac="½", label="of workplace heat deaths happen on day 1",
-         source="Source: OSHA", x=1300, y=560),
+    box("bars", w(4, "Then") + 0.25, w(4, "Siesta", 2), 880, 110, 450, 400, head="Today's heat", label="NWS hourly heat index"),
+    box("dayone", w(4, "half"), w(4, "Siesta", 2), 1370, 110, 450, 400, head="Day one", headColor=EMBER, label="First day on the job"),
+    dict(t="stat", at=w(4, "half") + 0.15, end=w(4, "Siesta", 2), pre="~", frac="½", label="of workplace heat deaths happen on day 1",
+         source="Source: OSHA", x=1350, y=730),
     dict(t="arrow", at=w(4, "long"), end=L4, tx=gx + 70, ty=gy, label="Days in the heat", x=1100, y=gy),
 ])
 
@@ -111,13 +148,16 @@ L5 = base_len(5)
 ev4 = EV("4_screenrec")
 p5 = ev4["start_tap"] - 2.5
 cut5 = w(5, "From")
+# No camera shot here (the 4_camera angle shows the wearer's face). The phone's live screen stays up on the left for the
+# whole section and the right side carries the formula and the break graphic.
+P5X, R5X = 110, 660
 section(5, L5, [
-    dict(t="phone", src="4_screenrec", at=0, end=cut5, frm=p5, x=560, y=54, h=PH_H, slide=None),
-    dict(t="chip", at=w(5, "every"), end=cut5 + 1.2, text="Live · 1 reading per second", dot=RED, x=1110, y=500),
-    dict(t="video", src="4_camera", at=cut5, end=L5, frm=20, box=[0, 0, 1920, 1080]),
-    dict(t="chip", at=w(5, "core"), end=w(5, "predicts"), text="Core temp (est.) · US Army heat-strain model", dot=AMBER, bottom=True),
-    dict(t="tag", at=w(5, "no"), end=w(5, "predicts"), color=SHADE, label="No thermometer", x=1300, y=640),
-    dict(t="timeline", at=w(5, "predicts"), brk=w(5, "five"), end=L5, x=1240, y=300),
+    dict(t="phone", src="4_screenrec", at=0, end=L5, frm=p5, x=P5X, y=54, h=PH_H, slide=None),
+    dict(t="chip", at=w(5, "every"), end=cut5 + 1.2, text="Live · 1 reading per second", dot=RED, x=R5X, y=500),
+    dict(t="formula", at=w(5, "US"), end=w(5, "predicts"), x=R5X, y=120),
+    dict(t="chip", at=w(5, "core"), end=w(5, "predicts"), text="Core temp (est.)", dot=AMBER, x=R5X, y=560),
+    dict(t="tag", at=w(5, "no"), end=w(5, "predicts"), color=SHADE, label="No thermometer", x=R5X, y=660),
+    dict(t="timeline", at=w(5, "predicts"), brk=w(5, "five"), end=L5, x=R5X + 200, y=300),
 ])
 
 # ---------------- 6 · Traffic light intro ----------------
@@ -161,12 +201,14 @@ section(7, L7, [
     dict(t="video", src="4_camera", at=segD_at, end=segD_to, frm=segD_cam, box=[0, 0, 1920, 1080]),
     dict(t="video", src="4_camera", at=segD_to, end=fin, frm=segE_from, box=[0, 0, 1920, 1080]),
     dict(t="video", src="4_camera", at=fin, end=L7, frm=segF_from, box=[0, 0, 1920, 1080]),
-    dict(t="dip", at=fin, frames=2),
-    dict(t="later", at=fin, end=fin + 1.0),
+    dict(t="later", at=fin, end=fin + 1.0, x=48, y=292),
     # phone moments
     dict(t="phone", src="4_screenrec", at=0, end=3.3, frm=segA_from - PH_OFF, x=1856 - phone_w(864), y=108, h=864, slide="right"),
     dict(t="phone", src="4_screenrec", at=pan_in, end=fin - 0.4, frm=segE_from - PH_OFF + (pan_in - segD_to), x=1856 - phone_w(864), y=108, h=864, slide="right"),
     dict(t="phone", src="4_screenrec", at=fin + 0.1, end=L7, frm=segF_from - PH_OFF + 0.1, x=48, y=420, h=626, slide="left"),
+    # the band as an icon, top left, lit in the real band's current color (also in the stand-alone band clip)
+    dict(t="bandicon", at=0, end=L7, x=48, y=40, states=[[0, None, "Band"], [w(7, "Green"), GREEN, "Green"], [yel, YELLOW, "Yellow"], [red_land, RED, "Red"],
+                                                          [blue_land, BLUE, "Blue"], [purple_at, PURPLE, "Purple"]]),
     # callouts
     dict(t="chip", at=w(7, "uses"), end=segA_end, text="Sensor Bio SDK · LED + haptics", dot=SHADE, bottom=True),
     dict(t="tag", at=w(7, "Green"), end=segA_end, color=GREEN, label="GREEN · On track", x=1450, y=560),
@@ -244,9 +286,16 @@ section(10, L10, [
 v_end = LEAD + ADUR[11]
 wm = w(11, "Siesta", 4)
 L11 = v_end + 4.5 + 0.6
+hs11 = w(11, "Heatstroke")
+c3, c2 = row(3, 440), row(2, 520)
 section(11, L11, [
     dict(t="video", src="1a", at=0, end=wm, frm=40, box=[0, 0, 1920, 1088]),
-    dict(t="dim", at=0, end=wm, op=0.6),
+    dict(t="dim", at=0, end=wm, op=0.72),
+    box("nap", w(11, "short"), hs11, c3[0], 320, 440, 440, label="A short rest or nap"),
+    box("clock", w(11, "small"), hs11, c3[1], 320, 440, 440, label="Even a small break"),
+    box("heart", w(11, "saving"), hs11, c3[2], 320, 440, 440, label="Can save a life"),
+    box("early", w(11, "preventable"), wm, c2[0], 300, 520, 480, label="Catch it early"),
+    box("combo", w(11, "combined") - 0.4, wm, c2[1], 300, 520, 480, label="Sensor Bio + Siesta"),
     dict(t="wordmark", at=wm, end=L11, tag=w(11, "short", 2) - 0.12, fadeout=L11 - 0.6),
 ])
 
@@ -296,6 +345,9 @@ for s in sections:
     flush()
 for a, b in zip(cues, cues[1:]):
     if a["e"] > b["s"]: a["e"] = b["s"]
+s11 = next(x for x in sections if x["n"] == 11)
+wm_abs = s11["start"] + next(e["at"] for e in s11["els"] if e["t"] == "wordmark")
+cues = [c for c in cues if c["s"] < wm_abs - 0.05]
 # raise captions when a bottom overlay is on screen
 for c in cues:
     s = next(x for x in sections if x["n"] == c["sec"])

@@ -123,3 +123,41 @@ Section start times: 1 Hook 0:00.00 · 2 Finding 0:20.99 · 3 What Siesta is 0:3
   actually changed happened off-camera.
 - The S6 opening uses the Session 3 green close-up, not Session 4 (see Sync decisions).
 - No music (no `video/music/` folder).
+
+## Pass 4 (Dec 6, midday; second machine, NOT yet rendered on real footage)
+Written against placeholder footage because `clips/`, `audio/`, `build/` and `output/` were not on this machine.
+Everything below is in `scripts/timeline.py` (edited directly; copy over `build/timeline.py`), `remotion/src/Video.tsx`
+and the new `remotion/src/Icons.tsx`. `timeline.json` has not been regenerated.
+- **Hook (S1):** the number stays on top; a row of animated icon boxes comes in on the words (people grid, worker, runner;
+  football, basketball, baseball; Texas sun + thermometer; capitol + gavel, struck-out water drop, worker).
+- **S3:** the weather text is now two icon boxes (Weather app / Siesta). Three band photos on "Workers"
+  (`devpost/gallery/src`, linked as `remotion/public/band`). "Live Activity" and "Phone Widget" labels under the screenshots.
+- **S4:** pairing holds 1 s longer. API pills have glyphs. NWS and day-one are icon boxes; the ½ stat sits under them.
+- **S5:** formula card for ECTemp (same constants as `models/ectemp.py`) on "US". Position is provisional.
+- **S7:** band icon top left, lit in the band's current color (also in the band clip). "Later" moved under it.
+- **S11:** icon boxes (nap, clock, heart; catch it early, Sensor Bio + Siesta). No captions once the wordmark is up.
+- **Band clip:** captions on in `Band` (not in `BandNoVoice`).
+- **Music:** `scripts/music.py` synthesizes a calm pad + bells to `build/audio/music.wav` (−20 LUFS). `Main` plays it at
+  0.2 under the voice and 0.48 in the gaps.
+- **S2 (0:28):** 1b now plays as one continuous take from just after the tab click, sped up (about ×1.1) so the rest of
+  the clip spans the whole section. If the jump is inside the recording itself, this will not remove it: check on the footage.
+- **S5 (1:35):** the 4_camera shot is gone (it showed the wearer's face). The phone's live screen stays on the left for the
+  whole section; the formula card, "Core temp (est.)", "No thermometer" and the break graphic sit on the right.
+- **S7 (2:21):** removed the 2-frame dip on "finally" (it read as a black frame). It is now a hard cut with the "Later" label.
+- **Voice:** new `scripts/deecho.py` (spectral denoise + gentle downward expander + loudness back to −16 LUFS). It keeps
+  each file's length, so word timings stay valid, and keeps the original as `build/audio/N_echo.wav`. Tested only on a
+  synthetic echoey signal (gaps about 10 dB quieter, speech level unchanged). Not yet heard on the real voice.
+- **Thumbnail:** `brand/siesta_devpost_16x9.png` (3000×1688), a crop of the 3×2 file.
+- **Checked:** every new overlay rendered as a still against flat-color placeholder footage with word times approximated
+  from the old captions. Layout and animation are fine; positions against the real frames are NOT checked.
+
+### To finish on the machine that has `clips/`, `audio/` and `build/`
+```bash
+cp scripts/timeline.py build/timeline.py
+$PY scripts/deecho.py            # listen to build/audio/1.wav; to undo, copy N_echo.wav back over N.wav
+$PY scripts/timeline.py          # regenerates timeline.json + srt
+$PY scripts/music.py             # build/audio/music.wav (needs numpy + scipy)
+ln -s ../../../devpost/gallery/src remotion/public/band     # if missing
+```
+Then check stills (hook 0:06, 0:10, 0:19; S3 0:40–0:45; S4 1:12–1:16; S5 1:34; S7 with the band icon; S11) and run the
+four renders from HANDOFF.md. `Band` now has captions and the band icon; `BandNoVoice` has the icon, no captions.

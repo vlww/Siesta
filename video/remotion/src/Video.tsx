@@ -6,6 +6,7 @@ import {
   interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, random,
 } from "remotion";
 import TL from "./timeline.json";
+import { ICONS, BandGlyph, Glyph } from "./Icons";
 
 export const FPS = 30;
 const C = {
@@ -120,9 +121,9 @@ function Badge({ e, dur }: { e: El; dur: number }) {
   );
 }
 
-function Later({ dur }: { dur: number }) {
+function Later({ e, dur }: { e: El; dur: number }) {
   const { op } = useInOut(dur);
-  return <div style={{ position: "absolute", left: 48, top: 40, opacity: op, padding: "6px 14px", borderRadius: 8, background: "rgba(17,8,7,0.8)",
+  return <div style={{ position: "absolute", left: e.x ?? 48, top: e.y ?? 40, opacity: op, padding: "6px 14px", borderRadius: 8, background: "rgba(17,8,7,0.8)",
     color: C.bone, fontFamily: SANS, fontWeight: 600, fontSize: 28 }}>Later</div>;
 }
 
@@ -190,12 +191,12 @@ function Stack({ e, dur }: { e: El; dur: number }) {
   return (
     <div style={{ position: "absolute", left: e.x, top: e.y, opacity: op, transform: `translateY(${dy}px)`, display: "flex", flexDirection: "column", gap: 18 }}>
       <Pill style={{ fontWeight: 600 }}><Dot color={e.dot} />{e.head}</Pill>
-      {(e.items as [string, number][]).map(([t, at]) => {
+      {(e.items as [string, number][]).map(([t, at], i) => {
         const s = f(at - e.at);
         const sp = spring({ frame: frame - s, fps: FPS, config: { damping: 18, stiffness: 170, mass: 0.6 }, durationInFrames: 9 });
         return (
           <div key={t} style={{ marginLeft: 40, opacity: frame >= s ? sp : 0, transform: `translateY(${(1 - sp) * 24}px)` }}>
-            <Pill style={{ fontSize: 32, padding: "10px 24px" }}>{t}</Pill>
+            <Pill style={{ fontSize: 32, padding: "10px 24px" }}>{(e.glyphs as string[] | undefined)?.[i] && <Glyph name={e.glyphs[i]} color={C.amber} />}{t}</Pill>
           </div>
         );
       })}
@@ -404,10 +405,92 @@ function Wordmark({ e, dur }: { e: El; dur: number }) {
   );
 }
 
+// ---------- icon boxes, formula, band light ----------
+// A box with one animated icon and an optional head/label. The icon keeps moving for as long as the box is up.
+function IconBox({ e, dur }: { e: El; dur: number }) {
+  const frame = useCurrentFrame();
+  const sp = spring({ frame, fps: FPS, config: { damping: 13, stiffness: 150, mass: 0.7 }, durationInFrames: 14 });
+  const out = interpolate(frame, [dur - 6, dur], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const Icon = ICONS[e.icon];
+  const t = frame / FPS;
+  const float = Math.sin(t * 1.3 + (e.x + e.y) * 0.01) * 5;
+  const pad = 18, headH = e.head ? 58 : 0, labelH = e.label ? 62 : 0;
+  return (
+    <div style={{ position: "absolute", left: e.x, top: e.y, width: e.w, height: e.h, opacity: Math.min(1, sp * 1.4) * out,
+      transform: `translateY(${(1 - sp) * 46 + float}px) scale(${0.86 + 0.14 * sp})`, background: "rgba(27,14,11,0.94)", border: `2px solid ${e.accent ?? C.rule}`,
+      borderRadius: 22, overflow: "hidden", display: "flex", flexDirection: "column", padding: pad, boxSizing: "border-box" }}>
+      {e.head && <div style={{ height: headH, fontFamily: NUM, fontWeight: 800, fontSize: 44, lineHeight: 1, color: e.headColor ?? C.bone, whiteSpace: "nowrap" }}>{e.head}</div>}
+      <svg viewBox="0 0 400 260" style={{ width: "100%", height: e.h - 2 * pad - headH - labelH, display: "block" }}><Icon t={t} e={{ ...e, strike: e.strike != null ? e.strike - e.at : undefined }} /></svg>
+      {e.label && <div style={{ height: labelH, display: "flex", alignItems: "flex-end", justifyContent: "center", fontFamily: SANS, fontWeight: 500, fontSize: e.labelSize ?? 30,
+        color: C.bone, whiteSpace: "nowrap" }}>{e.label}</div>}
+    </div>
+  );
+}
+
+// ECTemp (Buller et al. 2013), the model in models/ectemp.py
+function Formula({ e, dur }: { e: El; dur: number }) {
+  const { op, dy, frame } = useInOut(dur);
+  const l2 = spring({ frame: frame - 10, fps: FPS, config: { damping: 18, stiffness: 170, mass: 0.6 }, durationInFrames: 9 });
+  const M: React.CSSProperties = { fontFamily: "'Times New Roman', Times, serif", fontStyle: "italic", fontSize: 50, color: C.bone, whiteSpace: "nowrap", lineHeight: 1.25 };
+  const sub = (x: React.ReactNode) => <sub style={{ fontSize: "0.55em", fontStyle: "italic" }}>{x}</sub>;
+  const up: React.CSSProperties = { fontStyle: "normal" };
+  return (
+    <div style={{ position: "absolute", left: e.x, top: e.y, opacity: op, transform: `translateY(${dy}px)`, background: "rgba(17,8,7,0.94)", border: `2px solid ${C.rule}`,
+      borderRadius: 16, padding: "26px 36px 28px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, fontFamily: SANS, fontWeight: 600, fontSize: 28, color: C.amber, marginBottom: 14 }}>
+        <Dot color={C.amber} />US Army heat-strain model (ECTemp)</div>
+      <div style={M}>CT{sub("t")} <span style={up}>=</span> CT{sub(<>t<span style={up}>−1</span></>)} <span style={up}>+</span> K{sub("t")} <span style={up}>(</span> HR{sub("t")} <span style={up}>−</span> h<span style={up}>(</span>CT{sub(<>t<span style={up}>−1</span></>)}<span style={up}>) )</span></div>
+      <div style={{ ...M, fontSize: 38, color: C.muted, marginTop: 10, opacity: l2, transform: `translateY(${(1 - l2) * 16}px)` }}>
+        h<span style={up}>(</span>CT<span style={up}>) = −4.5714</span> CT<sup style={{ fontSize: "0.55em", ...up }}>2</sup> <span style={up}>+ 384.4286</span> CT <span style={up}>− 7887.1</span></div>
+      <div style={{ fontFamily: SANS, fontSize: 24, color: C.muted, marginTop: 16 }}>Core temp from heart rate · Kalman filter, every minute · Buller et al. 2013</div>
+    </div>
+  );
+}
+
+// The band drawn as an icon; its light follows the color of the real band. states: [[sectionTime, color|null, word], ...]
+function BandIcon({ e, dur }: { e: El; dur: number }) {
+  const frame = useCurrentFrame();
+  const t = frame / FPS + e.at;
+  const states = e.states as [number, string | null, string][];
+  let cur = states[0];
+  for (const s of states) if (t >= s[0]) cur = s;
+  const since = t - cur[0];
+  const flash = cur[1] && since >= 0 && since < 0.6 ? 1 - since / 0.6 : 0;
+  const inK = interpolate(frame, [0, 8], [0, 1], { extrapolateRight: "clamp" });
+  const S = e.size ?? 150;
+  return (
+    <div style={{ position: "absolute", left: e.x, top: e.y, opacity: inK, display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+      padding: "14px 16px 12px", borderRadius: 18, background: "rgba(17,8,7,0.88)", border: `2px solid ${cur[1] ?? C.rule}` }}>
+      <div style={{ width: S * 0.75, height: S, transform: `scale(${1 + flash * 0.08})` }}><BandGlyph color={cur[1]} t={t} flash={flash} /></div>
+      <div style={{ fontFamily: SANS, fontWeight: 600, fontSize: 24, color: cur[1] ?? C.muted, minWidth: 110, textAlign: "center" }}>{cur[2]}</div>
+    </div>
+  );
+}
+
+// a photo card (never scaled above its box; object-fit cover inside a square crop the photo was made for)
+function Card({ e, dur }: { e: El; dur: number }) {
+  const frame = useCurrentFrame();
+  const sp = spring({ frame, fps: FPS, config: { damping: 16, stiffness: 150, mass: 0.7 }, durationInFrames: 12 });
+  const out = interpolate(frame, [dur - 6, dur], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const [x, y, w, h] = e.box;
+  return (
+    <div style={{ position: "absolute", left: x, top: y, width: w, opacity: Math.min(1, sp * 1.4) * out, transform: `translateX(${(1 - sp) * 90}px) rotate(${e.tilt ?? 0}deg)` }}>
+      <Img src={staticFile(e.src)} style={{ width: w, height: h, objectFit: "cover", borderRadius: 22, border: `2px solid ${C.rule}`, display: "block", boxShadow: "0 18px 48px rgba(0,0,0,0.45)" }} />
+      {e.label && <div style={{ marginTop: 18, textAlign: "center" }}><Pill><Dot color={e.dot ?? C.shade} />{e.label}</Pill></div>}
+    </div>
+  );
+}
+
+function Label({ e, dur }: { e: El; dur: number }) {
+  const { op, dy } = useInOut(dur);
+  return <div style={{ position: "absolute", left: e.x, top: e.y, width: e.w, textAlign: "center", opacity: op, transform: `translateY(${dy}px)`,
+    fontFamily: NUM, fontWeight: 800, fontSize: e.size ?? 44, color: C.bone, whiteSpace: "nowrap" }}>{e.text}</div>;
+}
+
 const MAP: Record<string, React.FC<{ e: El; dur: number }>> = {
   video: Footage, phone: Phone, chip: Chip, tag: Tag, badge: Badge, dim: Dim, stat: Stat, hb: HB, weather: Weather, stack: Stack,
   arrow: Arrow, timeline: MiniTimeline, dots: Dots, pulse: Pulse, fall: Fall, question: Question, img: Photo, photos: Photos, graphs: Graphs,
-  wordmark: Wordmark, later: ({ dur }) => <Later dur={dur} />,
+  wordmark: Wordmark, later: Later, iconbox: IconBox, formula: Formula, bandicon: BandIcon, card: Card, label: Label,
 };
 
 function DipEl({ frames }: { frames: number }) {
@@ -446,7 +529,18 @@ function Captions({ offset = 0, only }: { offset?: number; only?: number }) {
 
 export const total = Math.round(TL.total * FPS);
 
-export function Main({ captions = false }: { captions?: boolean }) {
+// music bed: quiet under the voice, a little fuller in the gaps between sentences and under the end card
+const MUSIC_UNDER = 0.2, MUSIC_GAP = 0.48;
+const MUSIC: number[] = (() => {
+  const raw = Array.from({ length: total }, (_, fr) => {
+    const t = fr / FPS;
+    return (TL.captions as any[]).some((q) => t >= q.s - 0.1 && t < q.e + 0.1) ? MUSIC_UNDER : MUSIC_GAP;
+  });
+  const win = 12;
+  return raw.map((_, i) => { let a = 0, n = 0; for (let j = Math.max(0, i - win); j <= Math.min(total - 1, i + win); j++) { a += raw[j]; n++; } return a / n; });
+})();
+
+export function Main({ captions = false, music = true }: { captions?: boolean; music?: boolean }) {
   const secs = TL.sections as any[];
   return (
     <AbsoluteFill style={{ background: C.bg }}>
@@ -457,16 +551,18 @@ export function Main({ captions = false }: { captions?: boolean }) {
         <Sequence key={`d${s.n}`} from={f(s.start) - 3} durationInFrames={6} name={`dip${s.n}`}><DipEl frames={6} /></Sequence>
       ))}
       {captions && <Captions />}
+      {music && <Audio src={staticFile("audio/music.wav")} volume={(fr) => MUSIC[Math.max(0, Math.min(total - 1, fr))]} />}
     </AbsoluteFill>
   );
 }
 
 export const s7 = (TL.sections as any[]).find((s) => s.n === 7);
 export const s7len = f(s7.len);
-export function Band({ voice = true, hold = 0 }: { voice?: boolean; hold?: number }) {
+export function Band({ voice = true, hold = 0, captions = false }: { voice?: boolean; hold?: number; captions?: boolean }) {
   return (
     <AbsoluteFill style={{ background: C.bg }}>
       <Freeze frame={s7len - 10} active={(fr) => hold > 0 && fr >= s7len - 10}><Section s={s7} voice={voice} /></Freeze>
+      {captions && <Captions offset={s7.start} only={7} />}
     </AbsoluteFill>
   );
 }

@@ -25,6 +25,9 @@ Section start times:
 Still unchecked by a human: the "or fainting" audio cut in section 8 (about 2:44). The uncut original is
 `build/audio/8_uncut.wav`.
 
+**Pass 4 (Dec 6 midday) is code-only and NOT rendered**: icon overlays, music, formula, band icon, de-echo script, S2/S5/S7
+fixes. The outputs listed above are still the pass-3 renders. See "Pass 4" at the end of `EDIT_LOG.md` for the steps to finish.
+
 ## Folder map
 ```
 video/
