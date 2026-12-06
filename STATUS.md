@@ -516,3 +516,9 @@ export JAVA_HOME=$(echo ~/Android/jdk/*/Contents/Home) ANDROID_HOME=~/Android/sd
 3. Phone → Today → **Start shift** (band, or replay S2 as fallback) → dashboard **Live** follows the strain map.
 4. Alert at minute 22: phone goes red, band buzzes and glows red → Start break → HR recovers → **Cleared to go back**,
    band green. 5. Drop the phone on a cushion → "Are you OK?" countdown → call (simulated unless Twilio is set).
+
+## Hosted console (Vercel)
+- Vercel project: root directory `dashboard-v2` (vercel.json builds with `--mode vercel`, `.env.vercel` points at Render).
+- Open once as `https://siesta-sensorbio.vercel.app/#k=<SIESTA_ACCESS_KEY>`; the browser remembers the key.
+- Data and the live socket go straight to Render (Vercel can't hold WebSockets). CORS allows siesta-sensorbio*.vercel.app.
+- Demo day: run the Mac server (iMessage texts, no cold start); open http://localhost:8000 on the laptop.

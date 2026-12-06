@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { api, wsUrl as wsAt } from "./server";
 import type { Bio, Crew, Health, Heat, Shift, ShiftEvent, Today } from "./types";
 
 export type Toast = { id: number; text: string; tone: "alert" | "rest" | "info"; at: number };
@@ -8,7 +9,7 @@ export type LogItem = { at: number; text: string; tone: Toast["tone"] };
 let liveName = "Live";
 export const setLiveName = (n: string | undefined) => { if (n) liveName = n; };
 
-const wsUrl = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/live?role=dashboard`;
+const wsUrl = () => wsAt("/ws/live?role=dashboard");
 
 /** The live shift feed: state snapshots, beat times (no re-render) and events. */
 export function useShift() {
@@ -86,7 +87,7 @@ export function useJson<T>(url: string, everyMs = 0): T | null {
   });
   useEffect(() => {
     let alive = true;
-    const load = () => fetch(url).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    const load = () => fetch(api(url)).then((r) => (r.ok ? r.json() : null)).then((j) => {
       if (!alive || !j) return;
       setV(j);
       try { localStorage.setItem(key, JSON.stringify(j)); } catch { /* full: keep memory copy */ }
