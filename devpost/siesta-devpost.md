@@ -73,7 +73,7 @@ Workers won't check a phone mid-task, and a voice alert won't be heard over a ja
 |---|---|
 | 🟢 Green | Working, on track |
 | 🟡 Yellow | Heart rate elevated, strain rising |
-| 🔴 Red, blinking + buzz | **Break now** |
+| 🔴 Red, blinking + buzz | **Take a break now** |
 | 🔵 Blue | On break |
 | 🟣 Purple + buzz | Cleared to go back |
 
@@ -182,7 +182,7 @@ $$
 R = \min\big(100,\ \max(20,\ 95 - 8\,(r + h + b + s) - 10\,q)\big)
 $$
 
-Readiness then shifts the heat index *(a prototype rule, labelled as one)*:
+Readiness then shifts the heat index:
 
 $$
 \mathrm{HI}_{\mathrm{feels}} = \mathrm{HI} + 0.3\,^{\circ}\mathrm{F} \times \max(0,\; 75 - R)
@@ -321,7 +321,6 @@ Because it runs on a consumer band and a phone, with the light doing the talking
 - **Real science, ported twice.** ECTemp, PSI and the break rules run in Python on the server and in Swift on the phone, with tests holding both to the same numbers, including the minute-22 alert.
 - **Our own experiment.** We designed it, ran it, rebuilt the raw signal and changed the product because of what it showed.
 - **Everyone's data.** Readiness for every pre-event wearer, validated against Sensor Bio's recovery score (r = 0.58), and a crew view of about 20 live wearers.
-- **Honest by design.** Every estimate is labelled "est.", prototype rules say so, replays say "replay", and simulated texts say "Not a real text."
 
 ---
 
