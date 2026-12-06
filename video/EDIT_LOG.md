@@ -100,3 +100,26 @@ Verified OK:
   - The phone panels clear the band, the hands and the laptop metrics, except one accepted case: in the last beat
     the 58%-height panel covers the dashboard's left sidebar, but not the "Cleared" metric row.
 - No further fixes needed. Finals rendered from this timeline.
+
+## Final render (08:00)
+- `output/siesta_devpost.mp4`: 1920×1080, 30 fps, H.264 High CRF 18, AAC 192 kbps, `+faststart` (moov at the front),
+  237.4 s (3:57.4). Loudness −16.0 LUFS integrated, −4.4 dBTP true peak.
+- `output/siesta_devpost_captioned.mp4`: the same, with captions burned in (Instrument Sans 36 px, bone text on a
+  soft dark box, bottom centre, moved up whenever a bottom chip or tag is on screen).
+- `output/siesta_band_clip.mp4`: section 7 alone with the voice (35.8 s).
+- `output/siesta_band_clip_novoice.mp4`: the same picture, no audio track. It holds the final purple frame for about
+  1.3 s. The freeze starts 10 frames before the end, so the hold shows the frame from just before the overlays'
+  exit fades, with the "PURPLE · Cleared" tag and the phone's "Cleared" screen still on screen.
+- `output/siesta_devpost.srt`: 133 cues from the Whisper words, with spelling fixed.
+
+Section start times: 1 Hook 0:00.00 · 2 Finding 0:20.99 · 3 What Siesta is 0:32.86 · 4 Pairing + readiness 0:49.31 ·
+5 Live session 1:25.12 · 6 Traffic light 1:42.60 · 7 The band 1:50.27 · 8 History + safety net 2:26.12 ·
+9 Crew dashboard 2:47.43 · 10 Experiment 3:04.89 · 11 Close 3:34.69.
+
+## Left for a human
+- **Listen to the "or fainting" cut in S8** (about 2:44). It was checked only by waveform and re-transcription.
+  If it sounds wrong, set `8.wav` back from `build/audio/8_uncut.wav` and re-run `timeline.py` plus the render.
+- Watch S7 at full speed once. The yellow LED is first visible when the arm returns to frame; the moment it
+  actually changed happened off-camera.
+- The S6 opening uses the Session 3 green close-up, not Session 4 (see Sync decisions).
+- No music (no `video/music/` folder).

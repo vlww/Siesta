@@ -466,8 +466,7 @@ export const s7len = f(s7.len);
 export function Band({ voice = true, hold = 0 }: { voice?: boolean; hold?: number }) {
   return (
     <AbsoluteFill style={{ background: C.bg }}>
-      <Sequence durationInFrames={s7len}><Section s={s7} voice={voice} /></Sequence>
-      {hold > 0 && <Sequence from={s7len} durationInFrames={hold}><Freeze frame={s7len - 1}><Section s={s7} voice={false} /></Freeze></Sequence>}
+      <Freeze frame={s7len - 10} active={(fr) => hold > 0 && fr >= s7len - 10}><Section s={s7} voice={voice} /></Freeze>
     </AbsoluteFill>
   );
 }
