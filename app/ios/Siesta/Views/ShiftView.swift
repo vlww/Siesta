@@ -158,7 +158,7 @@ struct LightChip: View {
     let light: BandLight
     var body: some View {
         let (text, color): (String, Color) = switch light {
-        case .breakNow: ("Band red", S.ember)
+        case .breakNow, .flash: ("Band red", S.ember)
         case .elevated: ("Band yellow", S.amber)
         case .working: ("Band green", Color(hex: 0x7cc47f))
         case .cleared: ("Band purple", Color(hex: 0xb48ad8))

@@ -151,16 +151,19 @@ final class SensorBioBandSource: BandSource {
             case .paired:
                 try await sensorBio.userLED(blue: true, for: 3)
                 try await sensorBio.hapticMotor(intensity: Self.buzzIntensity, for: Self.buzzSeconds)
-            // solid states run 90 s; the app re-sends them every minute while they hold
+            // solid states run 40 s; the app re-sends them every 25 s while they hold
             case .starting: try await sensorBio.userLED(blue: true, for: 3)
-            case .working: try await sensorBio.userLED(green: true, for: 90)
-            case .elevated: try await sensorBio.userLED(red: true, green: true, for: 90)      // yellow = red + green
+            case .working: try await sensorBio.userLED(green: true, for: 40)
+            case .elevated: try await sensorBio.userLED(red: true, green: true, for: 40)      // yellow = red + green
+            case .flash:
+                try await sensorBio.userLED(red: true, blink: true, for: 3)                    // about three flashes
+                try await sensorBio.hapticMotor(pulse: true, intensity: Self.buzzIntensity, for: 2)
             case .breakNow:
                 try await sensorBio.userLED(red: true, blink: true, for: 60)
                 try await sensorBio.hapticMotor(pulse: true, intensity: Self.buzzIntensity, for: 2)
-            case .onBreak: try await sensorBio.userLED(blue: true, for: 90)
+            case .onBreak: try await sensorBio.userLED(blue: true, for: 40)
             case .cleared:
-                try await sensorBio.userLED(red: true, blue: true, for: 90)                     // purple = red + blue
+                try await sensorBio.userLED(red: true, blue: true, for: 40)                     // purple = red + blue
                 try await sensorBio.hapticMotor(intensity: Self.buzzIntensity, for: Self.buzzSeconds)
             }
             BandLog.say("light \(l.rawValue) ok")

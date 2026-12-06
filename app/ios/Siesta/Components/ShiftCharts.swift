@@ -92,11 +92,14 @@ struct ShiftCharts: View {
         .animation(.easeInOut(duration: 0.8), value: lo)
         .background(GeometryReader { g in Color.clear.onAppear { width = g.size.width }.onChange(of: g.size.width) { _, w in width = w } })
         .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 6)
-                .onChanged { g in
-                    guard abs(g.translation.width) > abs(g.translation.height) || scrub != nil else { return }
-                    let t = lo + Double(g.location.x / max(1, width)) * (hi - lo)
+        // press and hold to scrub; a plain swipe scrolls the page (a bare drag here used to swallow scrolling)
+        .gesture(
+            LongPressGesture(minimumDuration: 0.3, maximumDistance: 8)
+                .sequenced(before: DragGesture(minimumDistance: 0))
+                .onChanged { v in
+                    guard case .second(true, let drag?) = v else { return }
+                    let x = drag.location.x
+                    let t = lo + Double(x / max(1, width)) * (hi - lo)
                     if scrub == nil { UISelectionFeedbackGenerator().selectionChanged() }
                     scrub = min(data.now, max(0, t))
                 }
@@ -174,6 +177,12 @@ struct TimeChart: View, Animatable {
                 let w = max(1.5, xs(1) - xs(0))
                 for s in data.stripes where s.t + 1 > lo && s.t < hi {
                     g.fill(Path(CGRect(x: xs(s.t) - 0.5, y: 0, width: w + 0.5, height: h)), with: .color(s.rest ? S.shade : S.strain(s.s)))
+                }
+                // the minute in progress: from the last full stripe up to now, at the live strain (no gap at the edge)
+                let from = data.stripes.last.map { $0.t + 1 } ?? 0
+                if data.now > from, let live = data.strain.last?.v {
+                    g.fill(Path(CGRect(x: xs(from) - 0.5, y: 0, width: max(1, xs(data.now) - xs(from)) + 0.5, height: h)),
+                           with: .color(S.strain(live).opacity(0.75)))
                 }
             }
             // alerts: pins

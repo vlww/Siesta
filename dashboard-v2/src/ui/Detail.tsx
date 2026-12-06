@@ -270,8 +270,8 @@ function Dial({ score, sick }: { score: number | null; sick: boolean }) {
     <div className="dial">
       <Ring frac={(v ?? 0) / 100} size={200} color={score != null ? readinessColor(score) : C.rule} stroke={10} />
       <div className="dial-in">
-        <div className="num" style={{ color: col }}>{score != null ? Math.round(v ?? score) : sick ? "Sick" : "–"}</div>
-        <div className="lbl">{score != null ? readinessWord(score) : sick ? "Sick day" : "No nights yet"}</div>
+        <div className="num" style={{ color: col }}>{score != null ? Math.round(v ?? score) : sick ? "Low" : "–"}</div>
+        <div className="lbl">{score != null ? readinessWord(score) : sick ? "Take it easy" : "No nights yet"}</div>
       </div>
     </div>
   );

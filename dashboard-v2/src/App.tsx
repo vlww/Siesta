@@ -204,7 +204,7 @@ function ReadinessTab({ wearers, today, onOpen }: { wearers: Wearer[] | null; to
                 );
               })}
               <span className="hg-today" style={{ color: w.score != null ? readinessText(w.score) : w.sick ? C.ember : C.muted }}>
-                {w.score ?? (w.sick ? "Sick" : "–")}
+                {w.score ?? (w.sick ? "Low" : "–")}
               </span>
             </div>
           );

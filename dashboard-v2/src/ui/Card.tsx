@@ -20,7 +20,7 @@ export function SendBreak({ live, shift, onSend, big }: { live: boolean; shift: 
   const label = sent ? "Sent" : st === "break" ? "On break" : st === "alert" ? "Break due" : "Send break";
   return (
     <button className={`send ${big ? "big" : ""}`} disabled={sent || resting}
-      onClick={(e) => { e.stopPropagation(); if (st === "working" || (shift && live && isCleared(shift))) onSend(); setSent(true); }}>
+      onClick={(e) => { e.stopPropagation(); if (live) onSend(); setSent(true); }}>
       {label}
     </button>
   );
@@ -33,7 +33,7 @@ export function Pill({ status, cleared }: { status: CardT["status"]; cleared?: b
 
 export function Score({ score, sick, big }: { score: number | null; sick?: boolean; big?: boolean }) {
   const v = useTween(score);
-  if (score == null) return sick ? <span className={`score ${big ? "big" : ""}`} style={{ color: C.ember }}>Sick</span> : null;
+  if (score == null) return sick ? <span className={`score ${big ? "big" : ""}`} style={{ color: C.ember }}>Low</span> : null;
   return <span className={`score ${big ? "big" : ""}`} style={{ color: readinessText(score) }}>{Math.round(v ?? score)}</span>;
 }
 

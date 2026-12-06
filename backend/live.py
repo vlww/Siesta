@@ -384,6 +384,8 @@ class Hub:
         if msg.get("spo2"):
             self.s.spo2 = float(msg["spo2"])
         t = float(msg.get("t", time.time()))
+        if msg.get("agg") != "min" and abs(t - time.time()) < 300:
+            t = time.time()   # live band: bucket by arrival, so minutes close 60 s apart even if band stamps lag or jump
         if self.s.t0 is None:
             self.s.t0 = t
         if msg.get("agg") == "min":
@@ -522,7 +524,14 @@ class Hub:
             self.start_feed()
         elif cmd == "send_break":
             # console: the crew lead sends this worker on a break (Break now on the phone + band buzz)
-            if self.s.status in ("working", "cleared"):
+            on_session = self.s.status in ("working", "cleared") or (self.s.status == "idle" and self.s.source == "band")
+            if not on_session and self.s.status not in ("alert", "break"):
+                # no session running: still flash the band red and buzz, so the lead can reach the worker
+                self.note("Break sent by the crew lead (no session running).")
+                await self.to_phones({"cmd": "flash", "from": "lead"})
+            if on_session:
+                if self.s.status == "idle":
+                    self.s.status = "working"   # session started, first full minute not in yet
                 m = self.s.minutes[-1] if self.s.minutes else 0
                 hr = self.s.hr[-1] if self.s.hr else 0
                 kind = "cooldown" if (self.s.core and self.s.core[-1] >= B.COOLDOWN_AT) or self.s.extreme_heat else "reset"

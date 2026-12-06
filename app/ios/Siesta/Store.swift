@@ -77,7 +77,7 @@ final class Store {
     /// The band's per-second series in shift minutes.
     var bandMinutes: [(t: Double, hr: Double)] {
         guard bandLive, let t0 = shiftStartEpoch else { return [] }
-        return bandSeries.map { ((($0.t - t0) / 60), $0.hr) }
+        return bandSeries.filter { $0.t >= t0 - 1 }.map { ((($0.t - t0) / 60), $0.hr) }
     }
     let activity = ShiftActivityController()
     @ObservationIgnored private var ws: URLSessionWebSocketTask?
@@ -139,7 +139,10 @@ final class Store {
                 if src === self.pairSource {
                     let wasPaired = self.pairStatus.paired
                     self.pairStatus = st
-                    if !wasPaired && st.paired { self.claimBand() }
+                    if !wasPaired && st.paired {
+                        self.claimBand()
+                        if self.autoStart { self.startTracking() }
+                    }
                 }
                 guard src === self.source else { return }
                 let old = self.band
@@ -157,6 +160,9 @@ final class Store {
         BandLog.sink = { [weak self] m in self?.send(["type": "log", "msg": m]) }
         sdk?.restore()
         activity.end()   // a Live Activity left from an earlier run; a running session starts a new one
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-fakehr") { startFakeHR() }
+        #endif
         UserDefaults(suiteName: "group.vl.Siesta")?.set(server, forKey: "server")
     }
 
@@ -230,6 +236,9 @@ final class Store {
     /// Next break, estimated: the live prediction when there is one, else today's plan spacing for the heat right now.
     func breakEstimate(at now: Date) -> Double? {
         if let nb = nextBreak(at: now) { return nb }
+        if provisional, let t0 = shiftStartEpoch {   // first minute: the hourly break, counting from Start
+            return max(0, Self.maxWork - (now.timeIntervalSince1970 - t0) / 60)
+        }
         let m = model.minutes.last ?? (starting ? 0 : -1)
         guard m >= 0 else { return nil }
         guard let t = today else { return Self.maxWork - (m - model.blockStart) }
@@ -415,6 +424,10 @@ final class Store {
             raiseBreakNow()
         } else if cmd == "cleared" {
             onCleared()
+        } else if cmd == "flash" {
+            // the lead sent a break while no session runs: three red flashes and a buzz
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            Task { await source.light(.flash) }
         } else if cmd == "checkin" {
             startAreYouOK()
         } else if cmd == "call" {
@@ -523,9 +536,28 @@ final class Store {
 
     private func startSecondTimer() {
         guard secTimer == nil else { return }
-        secTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tickSecond() }
         }
+        RunLoop.main.add(timer, forMode: .common)   // .common: keeps ticking while a scroll view is tracking
+        secTimer = timer
+    }
+
+    /// Heart rate now: the average of the last 10 s of per-second points, else the newest minute.
+    var hrLive: Double? {
+        let recent = secs.suffix(10).map(\.hr)
+        return recent.isEmpty ? model.hrNow : recent.reduce(0, +) / Double(recent.count)
+    }
+    /// The heart rate where work counts as elevated: a third of the way from rest to the limit (about 100 bpm at 20).
+    var elevatedHR: Double { Strain.hrRest + 0.35 * (Double(hrLimit) - Strain.hrRest) }
+    /// Working harder than resting pace: yellow on the band. 5 bpm of hysteresis so it doesn't flicker.
+    @ObservationIgnored private var elevatedNow = false
+    private var working: Bool {
+        guard let h = hrLive else { return false }
+        if (strainLive ?? 0) >= 4 { elevatedNow = true }
+        else if h >= elevatedHR { elevatedNow = true }
+        else if h < elevatedHR - 5 { elevatedNow = false }
+        return elevatedNow
     }
 
     /// Strain right now: the newest per-second point, else the newest minute.
@@ -545,9 +577,9 @@ final class Store {
         case "break": want = .onBreak
         default:
             let soon = (model.nextBreak.next ?? 99) < 3
-            want = breakOver ? .cleared : ((strainLive ?? 0) >= 5 || soon) ? .elevated : .working
+            want = breakOver ? .cleared : (working || soon) ? .elevated : .working
         }
-        guard want != band.light || Date().timeIntervalSince(lightSentAt) > 55 else { return }
+        guard want != band.light || Date().timeIntervalSince(lightSentAt) > 25 else { return }
         lightSentAt = .now
         Task { await source.light(want) }
     }
@@ -570,7 +602,8 @@ final class Store {
             minuteStart = m0
         }
         let hr: Double
-        if bandLive, let b = lastBandHR, Date().timeIntervalSince1970 - b.t < 10 { hr = b.hr }
+        if bandLive, let b = lastBandHR, Date().timeIntervalSince1970 - b.t < 30 { hr = b.hr }
+        else if bandLive, let b = bandSeries.last, Date().timeIntervalSince1970 - b.t < 30 { hr = b.hr }
         else if !beats.isEmpty, CACurrentMediaTime() - (beats.last ?? 0) < 5 { hr = 60 / max(0.3, lastIbi) }
         else { hr = model.hrNow ?? 0 }
         guard hr > 0 else { return }
@@ -584,7 +617,7 @@ final class Store {
     }
 
     // MARK: shift
-    func startShift() {
+    func startShift(showLive: Bool = true) {
         if ws == nil { connect() }
         secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil; lastMinute = nil
         starting = shot == nil
@@ -610,7 +643,7 @@ final class Store {
         let realBand = sdk != nil
         BandLog.say("start session: source=\(useBackup ? "backup" : "band") realBand=\(realBand) paired=\(pairStatus.paired)")
         source.startRecording()
-        withAnimation(S.spring) { tab = .shift }
+        if showLive { withAnimation(S.spring) { tab = .shift } }
     }
 
     func endShift() {
@@ -645,7 +678,15 @@ final class Store {
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
         AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-        Task { await source.light(.breakNow) }
+        let fromLead = alertFrom == "lead"
+        Task {
+            if fromLead {   // a break sent by the lead: three red flashes and a buzz first, then the usual red
+                await source.light(.flash)
+                try? await Task.sleep(for: .seconds(3.5))
+                guard case .breakNow = alarm else { return }
+            }
+            await source.light(.breakNow)
+        }
         notify(title: "Break now", body: "Find shade. Drink water.")
         pushActivity()
         cancelTimers()
@@ -773,6 +814,17 @@ final class Store {
         if forgetBand { pairSource.forget() }
         tab = .today
         withAnimation(S.spring) { onboarded = false }
+        // start tracking as soon as the band is paired, so Live has data by the end of setup
+        autoStart = true
+        if pairStatus.paired && !forgetBand { startTracking() }
+    }
+
+    /// Starts a session in the background during setup (no tab switch, no alerts until setup is done).
+    @ObservationIgnored var autoStart = false
+    func startTracking() {
+        autoStart = false
+        guard !onShift else { return }
+        startShift(showLive: false)
     }
 
     func endCall() { cancelTimers(); withAnimation(S.spring) { alarm = nil } }
@@ -805,6 +857,26 @@ final class Store {
     }
 
     /// A real band is paired: tell the server the session comes from it (not the backup stream).
+    #if DEBUG
+    /// Simulator testing only (`-fakehr`): band-like heart rate once a second, rising while "working".
+    @ObservationIgnored private var fakeTimer: Timer?
+    private func startFakeHR() {
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.useBackup && self.online { self.claimBand() }
+                let base = self.isBreak ? 95.0 : 80 + min(60, Double(self.secs.count) / 3)
+                self.relay(BandReading(epochSec: Date().timeIntervalSince1970, hr: base + Double.random(in: -3...3)))
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        fakeTimer = t
+        if ProcessInfo.processInfo.arguments.contains("-autostart") {
+            Task { @MainActor [weak self] in try? await Task.sleep(for: .seconds(4)); self?.onboarded = true; self?.startShift() }
+        }
+    }
+    #endif
+
     func claimBand() {
         guard sdk != nil, !ProcessInfo.processInfo.arguments.contains("-shot") else { return }
         send(["cmd": "band_source", "use": "band"])
