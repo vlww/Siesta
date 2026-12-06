@@ -54,8 +54,6 @@ struct MeView: View {
                     field("Their phone", $store.contactPhone, keyboard: .phonePad)
                     Rule()
                     field("Coach or lead", $store.crewLead)
-                    Rule()
-                    CallHelpButton()
                 }
 
                 VStack(alignment: .leading, spacing: 6) {

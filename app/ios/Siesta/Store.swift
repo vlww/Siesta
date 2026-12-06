@@ -538,7 +538,7 @@ final class Store {
         if let v = r.hrv { send(["t": r.epochSec, "hrv": v]) }
         if let hr = r.hr {
             lastBandHR = (r.epochSec, hr)
-            send(["t": r.epochSec, "hr": hr])
+            if onShift { send(["t": r.epochSec, "hr": hr]) }   // no session, nothing to the server
         }
     }
 

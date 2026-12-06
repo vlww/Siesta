@@ -17,6 +17,7 @@ final class SensorBioBandSource: BandSource {
     private var streams = Set<AnyCancellable>()
     private var recording: Task<Void, Never>?
     private var hrCount = 0
+    private static var lastStateKind = ""
 
     /// Device commands: the SDK doesn't document intensity or duration ranges, so start small (see STATUS.md).
     static let buzzIntensity = 40
@@ -60,7 +61,11 @@ final class SensorBioBandSource: BandSource {
             self?.onSeries?(pts.map { HRPoint(t: Self.seconds($0.timestamp), hr: Double($0.value)) })
         }.store(in: &bag)
         // live streams: hr for the newest second, plus hrv, breathing and SpO2 for the chips
-        sensorBio.$recordingState.receive(on: main).sink { st in BandLog.say("recordingState \(st)") }.store(in: &bag)
+        sensorBio.$recordingState.receive(on: main).sink { st in
+            // log changes of state only (recording → finalizing → idle), not the elapsed tick every second
+            let kind = String(describing: st).split(separator: "(").first.map(String.init) ?? ""
+            if kind != Self.lastStateKind { Self.lastStateKind = kind; BandLog.say("recordingState \(st)") }
+        }.store(in: &bag)
         sensorBio.hr.receive(on: main).sink { [weak self] ts, bpm in
             if let self { self.hrCount += 1; if self.hrCount <= 3 || self.hrCount % 30 == 0 { BandLog.say("hr #\(self.hrCount): \(bpm) bpm (ts \(ts))") } }
             guard bpm > 0 else { return }
@@ -128,13 +133,29 @@ final class SensorBioBandSource: BandSource {
         recording?.cancel()
         status.recording = true; emit()
         recording = Task { @MainActor [weak self] in
+            // a recording still running from before (one the SDK restored after the app was reinstalled or
+            // killed) would swallow this session: drop it, so each session is its own recording
+            if !Self.isIdle(sensorBio.recordingState) {
+                BandLog.say("cancelling an earlier recording")
+                sensorBio.cancelCurrentRecording()
+                for _ in 0..<20 where !Self.isIdle(sensorBio.recordingState) { try? await Task.sleep(for: .milliseconds(250)) }
+            }
             do { try await sensorBio.recordActivity(activityName: "Siesta session", minDuration: 60); BandLog.say("recordActivity finished") }
             catch { BandLog.say("recordActivity ended: \(error)") }
             self?.status.recording = false; self?.emit()
         }
     }
 
-    func stopRecording() { sensorBio.finishCurrentRecording() }
+    func stopRecording() {
+        sensorBio.finishCurrentRecording()
+        // if the SDK doesn't wind it down (a restored recording), cancel it so the band stops streaming
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(8))
+            if case .recording = sensorBio.recordingState { BandLog.say("recording still running: cancelling"); sensorBio.cancelCurrentRecording() }
+        }
+    }
+
+    private static func isIdle(_ st: SB_RecordingState) -> Bool { String(describing: st).hasPrefix("idle") }
 
     func forget() {
         if let id = sensorBio.pairedDevice?.macAddress { sensorBio.removeDeviceFromPairedDevices(id) }

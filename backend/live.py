@@ -98,6 +98,7 @@ class Session:
     secs: list[list[float]] = field(default_factory=list)   # [shift minute, hr] per raw band reading (~1/s)
     sec_map: dict[int, float] = field(default_factory=dict) # band epoch second -> hr (sorted into secs)
     max_t: float | None = None      # newest band timestamp seen
+    started: bool = False           # a phone tapped Start (stray readings alone never turn a session on)
 
     def cone(self, minutes: int = 10) -> list[list[float]]:
         """Projected core temp for the next 10 min (heart rate continues its 3-min slope), mean ± 1.96·√v."""
@@ -416,8 +417,8 @@ class Hub:
             s.sec_map[int(t)] = h
             s.max_t = t if s.max_t is None else max(s.max_t, t)
         s.secs = [[round((k - s.t0) / 60, 4), v] for k, v in sorted(s.sec_map.items())]
-        if s.status == "idle":
-            s.status = "working"   # the session shows as on from its first reading, not its first full minute
+        if s.status == "idle" and s.started:
+            s.status = "working"   # a started session shows as on from its first reading, not its first full minute
             self.note(f"Shift started ({s.source}).")
         # A minute closes once the band's clock is a few seconds past its end (late points still get in).
         while s.max_t - s.t0 >= ((s.bucket_min or 0) + 1) * 60 + MINUTE_GRACE_S:
@@ -559,7 +560,7 @@ class Hub:
             self.start_feed()
         elif cmd == "send_break":
             # console: the crew lead sends this worker on a break (Break now on the phone + band buzz)
-            on_session = self.s.status in ("working", "cleared") or (self.s.status == "idle" and self.s.source == "band")
+            on_session = self.s.status in ("working", "cleared") or (self.s.status == "idle" and self.s.started)
             if not on_session and self.s.status not in ("alert", "break"):
                 # no session running: still flash the band red and buzz, so the lead can reach the worker
                 self.note("Break sent by the crew lead (no session running).")
@@ -634,6 +635,7 @@ class Hub:
         elif cmd == "start":
             self.cancel_replay()
             self.reset("replay" if source == "replay" else "band", msg.get("ride"))
+            self.s.started = True
             await self.broadcast_state()
         elif cmd == "log":
             log.info("phone: %s", str(msg.get("msg", ""))[:400])

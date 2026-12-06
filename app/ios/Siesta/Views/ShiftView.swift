@@ -139,7 +139,6 @@ struct ShiftView: View {
                 .frame(maxWidth: .infinity)
             }
             PrimaryButton(title: "Start session") { store.startShift() }
-            CallHelpButton().frame(maxWidth: .infinity)
             if let last = store.allShifts.first {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
