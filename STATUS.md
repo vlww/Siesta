@@ -2,6 +2,22 @@
 
 _Last updated: Sat Dec 5, 2026. Submissions due Sun Dec 6, 4:00 pm; demos 6:00 pm._
 
+## v4.1: phone without the server, pairing, hotspot
+- [x] Pairing talks to the real band (SDK); the backup source only scripts pairing under `-shot`.
+- [x] Offline: Today and History show the last fetched copy with "Offline. Updated <time>".
+- [x] Offline session: if the server can't be reached at Start, the phone runs the session itself
+  (`Engine/LocalSession.swift`, same rules as `backend/live.py` + `models/breaks.py`): minute HR from the band,
+  core est., Break now (buzz + red), break, cleared (green), back to it. Alert fires at minute 22 on S2 here too.
+  The crew console doesn't see these sessions. Offline "call for help" says to call the contact yourself.
+- [x] "Start session" shows "Reading your first minute" + Cancel until the first minute arrives.
+- [ ] A server session that loses the network mid-way does not switch to the phone (shows "No network").
+- Hotspot workflow: campus Wi-Fi isolates clients. Put the Mac on the iPhone hotspot (Mac = 172.20.10.3), then
+  `xcrun devicectl device install app --device 00008110-000C4CA826E3A01E <Siesta.app>` and
+  `xcrun devicectl device process launch --device 00008110-000C4CA826E3A01E --terminate-existing vl.Siesta -- -server http://172.20.10.3:8000`
+  (phone unlocked).
+- First names: shown for the demo with the crew's permission (`data/display_names.json`, gitignored; `DISPLAY_NAMES=off` hides them).
+- Public deploy: `scripts/deploy_cloudrun.sh` + access key (`backend/access.py`) are ready but not deployed (we use the hotspot).
+
 ## v4: crew console redesign (dashboard-v2)
 
 Verified Sat Dec 5: `pytest` **39 passed** · `scripts/check_copy.sh` **PASS** · `npm run build` clean · screenshots in
