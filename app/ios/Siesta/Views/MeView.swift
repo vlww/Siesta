@@ -81,6 +81,7 @@ struct MeView: View {
                 section("Connection") {
                     field("Siesta server", $store.server, keyboard: .URL)
                     row("Status", store.online ? "Online" : "Offline", store.online ? S.shade : S.orange)
+                    if store.online, let host = URL(string: store.base)?.host { row("Using", host) }
                 }
 
                 Button {

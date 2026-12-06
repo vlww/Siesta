@@ -102,11 +102,14 @@ final class Store {
     init() {
         // a server passed at launch (-server http://…) is saved, so opening from the home screen uses it too
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-server"), i + 1 < args.count {
-            let id = Bundle.main.bundleIdentifier ?? "vl.Siesta"
-            var dom = UserDefaults.standard.persistentDomain(forName: id) ?? [:]
-            dom["server"] = args[i + 1]
-            UserDefaults.standard.setPersistentDomain(dom, forName: id)
+        // and so is a list of other addresses to try (-servers a,b,c): the Mac's name.local works on any Wi-Fi or hotspot
+        for key in ["server", "servers"] {
+            if let i = args.firstIndex(of: "-" + key), i + 1 < args.count {
+                let id = Bundle.main.bundleIdentifier ?? "vl.Siesta"
+                var dom = UserDefaults.standard.persistentDomain(forName: id) ?? [:]
+                dom[key] = key == "servers" ? args[i + 1].split(separator: ",").map(String.init) as Any : args[i + 1]
+                UserDefaults.standard.setPersistentDomain(dom, forName: id)
+            }
         }
         server = d.string(forKey: "server") ?? "http://localhost:8000"
         age = d.object(forKey: "age") as? Int ?? 20
@@ -293,8 +296,36 @@ final class Store {
     var tempUnit: String { fahrenheit ? "°F" : "°C" }
 
     // MARK: HTTP
+    /// Other server addresses to try when the main one doesn't answer (saved from `-servers`).
+    var fallbacks: [String] { d.stringArray(forKey: "servers") ?? [] }
+    /// The address that answered last: every request and the live socket use it.
+    @ObservationIgnored private var active: String?
+    var base: String { active ?? server }
+
+    /// The first address that answers /healthz, in order: the one set in Me, then the fallbacks. All are tried at
+    /// once (3 s each), so moving between Wi-Fi and a hotspot reconnects in a few seconds instead of staying offline.
+    func resolveServer() async -> String? {
+        var seen = Set<String>()
+        let list = ([server] + fallbacks).map { $0.hasSuffix("/") ? String($0.dropLast()) : $0 }.filter { seen.insert($0).inserted }
+        let ok: [Int] = await withTaskGroup(of: Int?.self) { g in
+            for (i, s) in list.enumerated() {
+                g.addTask {
+                    guard let u = URL(string: s + "/healthz") else { return nil }
+                    var r = URLRequest(url: u); r.timeoutInterval = 3
+                    guard let (_, resp) = try? await URLSession.shared.data(for: r),
+                          (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+                    return i
+                }
+            }
+            var out: [Int] = []
+            for await i in g { if let i { out.append(i) } }
+            return out
+        }
+        return ok.min().map { list[$0] }
+    }
+
     private func get<T: Decodable>(_ path: String) async throws -> T {
-        guard let url = URL(string: server + path) else { throw URLError(.badURL) }
+        guard let url = URL(string: base + path) else { throw URLError(.badURL) }
         var req = URLRequest(url: url); req.timeoutInterval = 20
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -302,7 +333,7 @@ final class Store {
     }
 
     private func post<T: Decodable>(_ path: String, _ body: [String: Any]) async throws -> T {
-        guard let url = URL(string: server + path) else { throw URLError(.badURL) }
+        guard let url = URL(string: base + path) else { throw URLError(.badURL) }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -321,7 +352,7 @@ final class Store {
                 d.set(data, forKey: "cacheToday"); d.set(todayAt, forKey: "cacheAt")
                 // the Home Screen widget reads today's readiness from the shared app group
                 let g = UserDefaults(suiteName: "group.vl.Siesta")
-                g?.set(data, forKey: "today"); g?.set(server, forKey: "server")
+                g?.set(data, forKey: "today"); g?.set(base, forKey: "server")
                 WidgetCenter.shared.reloadAllTimelines()
             }
         }
@@ -330,12 +361,26 @@ final class Store {
             if shot == nil, let data = try? JSONEncoder().encode(history) { d.set(data, forKey: "cacheHistory") }
         }
         loaded = true
+        if !onShift { activity.end() }
     }
 
     // MARK: live socket
     func connect() {
         reconnect?.cancel()
-        guard let base = URL(string: server), var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
+        reconnect = Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let found = await self.resolveServer() {
+                let moved = found != self.active
+                self.active = found
+                if moved { Task { await self.refresh() } }
+            }
+            guard !Task.isCancelled else { return }
+            self.openSocket()
+        }
+    }
+
+    private func openSocket() {
+        guard let base = URL(string: base), var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
         c.scheme = c.scheme == "https" ? "wss" : "ws"
         c.path = (c.path.hasSuffix("/") ? String(c.path.dropLast()) : c.path) + "/ws/live"   // keeps an access-key prefix (/k/…)
         c.queryItems = [URLQueryItem(name: "role", value: "phone"), URLQueryItem(name: "source", value: "band")]
@@ -353,7 +398,11 @@ final class Store {
                 guard let self, task === self.ws else { return }
                 switch result {
                 case .success(.string(let text)):
-                    if !self.online { self.online = true; self.flush(); if self.pairStatus.paired { self.claimBand() } }
+                    if !self.online {
+                        self.online = true; self.flush()
+                        if self.pairStatus.paired { self.claimBand() }
+                        Task { await self.refresh() }   // back online: today and history fresh right away
+                    }
                     self.handle(text)
                     self.receive(task)
                 case .success:
@@ -455,6 +504,8 @@ final class Store {
         let was = shift?.shift_state
         shift = st
         if st.shift_state != "off" { starting = false }
+        // no session: no Live Activity on the Lock Screen, whatever left one there
+        if st.shift_state == "off" && !starting && local == nil { activity.end() }
         if let b = st.band_source { setBackup(b == "backup") }
         if !bandLive { breathing = st.breathing; spo2 = st.spo2 }
         if st.shift_state == "alert" { alertFrom = st.break_from == "lead" ? "lead" : alertFrom } else if st.shift_state != "break" { alertFrom = nil }

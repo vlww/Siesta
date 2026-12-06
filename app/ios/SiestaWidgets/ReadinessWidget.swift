@@ -5,6 +5,7 @@ import WidgetKit
 struct ReadinessEntry: TimelineEntry {
     let date: Date
     let score: Int?
+    var sick = false                 // same word as the app: "Take it easy" on a flagged night
     let hours: [(hour: Int, hi: Double, eff: Double)]
     static let placeholder = ReadinessEntry(date: .now, score: 58,
         hours: (8...19).map { h in let v = 84 + 22 * sin(Double(h - 8) / 11 * .pi); return (h, v, v + 5) })
@@ -38,7 +39,7 @@ struct ReadinessProvider: TimelineProvider {
                   let eff = (h["eff"] as? NSNumber)?.doubleValue else { return nil }
             return (hr, hi, eff)
         }
-        return ReadinessEntry(date: .now, score: score, hours: hours)
+        return ReadinessEntry(date: .now, score: score, sick: obj["sick"] as? Bool ?? false, hours: hours)
     }
 }
 
@@ -65,7 +66,7 @@ struct ReadinessWidgetView: View {
                 Text(entry.score.map(String.init) ?? "").font(W.num(40)).foregroundStyle(W.bone)
             }
             .padding(4)
-            Text(entry.score.map(W.word) ?? "Heat readiness").font(W.text(13, "SemiBold")).foregroundStyle(s < 55 ? W.ember : W.readiness(s))
+            Text(entry.sick ? "Take it easy" : entry.score.map(W.word) ?? "Heat readiness").font(W.text(13, "SemiBold")).foregroundStyle(s < 55 ? W.ember : W.readiness(s))
                 .lineLimit(1).minimumScaleFactor(0.8)
         }
     }

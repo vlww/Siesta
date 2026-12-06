@@ -19,7 +19,7 @@ enum W {
         v < 0 ? shade : v >= 9 ? crimson : v >= 7 ? ember : v >= 5 ? orange : v >= 3 ? amber : Color(red: 0.36, green: 0.22, blue: 0.14)
     }
     static func readiness(_ s: Int) -> Color { s >= 75 ? shade : s >= 55 ? amber : ember }
-    static func word(_ s: Int) -> String { s >= 75 ? "Ready" : s >= 55 ? "Take it easy" : "Not today" }
+    static func word(_ s: Int) -> String { s >= 75 ? "Ready" : s >= 55 ? "Take it easy" : "Low readiness" }
 }
 
 struct MiniStripes: View {

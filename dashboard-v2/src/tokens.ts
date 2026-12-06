@@ -6,6 +6,6 @@ export const READINESS_RAMP: [number, string][] = [[40.0, "#b0120c"], [55.0, "#e
 export const HEAT_BANDS: [number, string][] = [[125.0, "#b0120c"], [103.0, "#e0401c"], [90.0, "#ef7a2a"]];
 export const HEAT_BASE = "#f2b45a";
 export const WORDS: [number, string][] = [[75, "Ready"], [55, "Take it easy"]];
-export const WORD_LOW = "Not today";
+export const WORD_LOW = "Low readiness";
 export const SPRING_MS = 580;
 export const CONSOLE_SCALE = 1.4;
