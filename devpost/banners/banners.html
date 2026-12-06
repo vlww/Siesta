@@ -1,0 +1,474 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Siesta banners</title>
+<style>
+  @font-face { font-family: "Baloo 2"; src: url("../../brand/Baloo2-ExtraBold.woff2") format("woff2"); font-weight: 800; }
+  @font-face { font-family: "Instrument Sans"; src: url("../../dashboard-v2/src/fonts/InstrumentSans-SemiBold.ttf"); font-weight: 600; }
+  @font-face { font-family: "Instrument Sans"; src: url("../../dashboard-v2/src/fonts/InstrumentSans-Medium.ttf"); font-weight: 500; }
+  body { margin: 0; background: #110807; }
+  canvas { display: block; }
+</style>
+<script src="paths.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Every banner is a pure function of t in [0,1): frame 0 and frame N are identical, so GIFs loop seamlessly.
+const C = {
+  ground: "#2a0806", bg: "#110807", surface: "#1b0e0b", rule: "#33201b",
+  bone: "#f3e9df", muted: "#a8968c", brand: "#6d1530",
+  amber: "#f2b45a", cream: "#f2dc9b", orange: "#ef7a2a", ember: "#e0401c",
+  crimson: "#b0120c", deep: "#8a0e09", shade: "#8db7b9",
+};
+const TAU = Math.PI * 2;
+const W = 1600;
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+const LETTER_P = LETTERS.map(d => new Path2D(d));
+const FLAME_P = new Path2D(FLAME);
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = x => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+// progress through a chart loop: play, hold, fade out, short blank
+const fadeOut = (t, a = .88, b = .97) => 1 - clamp((t - a) / (b - a));
+
+function flick(t, seed = 0) {
+  return {
+    sy: 1 + .07 * Math.sin(TAU * (3 * t) + seed) + .035 * Math.sin(TAU * (7 * t) + seed * 2),
+    sx: 1 - .03 * Math.sin(TAU * (5 * t) + seed),
+    k: .07 * Math.sin(TAU * (2 * t) + 1 + seed) + .03 * Math.sin(TAU * (6 * t) + seed),
+  };
+}
+
+// flame at (x, baseY), total height h
+function flame(x, baseY, h, t, color, seed = 0) {
+  const f = flick(t, seed), s = h / 291;
+  ctx.save();
+  ctx.translate(x, baseY);
+  ctx.transform(1, 0, -f.k, 1, 0, 0);
+  ctx.scale(s * f.sx, s * f.sy);
+  ctx.translate(-101, -297);
+  ctx.fillStyle = color;
+  ctx.fill(FLAME_P);
+  ctx.restore();
+}
+
+// wordmark, top-left at (x,y), width w
+function wordmark(x, y, w, t, color) {
+  const k = w / 3408;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(k, k);
+  ctx.save();
+  ctx.translate(250, 998.66); ctx.scale(1, -1);
+  ctx.fillStyle = color;
+  LETTER_P.forEach(p => ctx.fill(p));
+  ctx.translate(534, 798.66); ctx.scale(1.5118667, -1.5118667);
+  const f = flick(t);
+  ctx.translate(101, 297);
+  ctx.transform(1, 0, -f.k, 1, 0, 0);
+  ctx.scale(f.sx, f.sy);
+  ctx.translate(-101, -297);
+  ctx.fill(FLAME_P);
+  ctx.restore();
+  ctx.restore();
+}
+
+function font(px, w = 800, fam = "Baloo 2") { ctx.font = `${w} ${px}px "${fam}"`; }
+function text(s, x, y, color, px, w, fam, align = "left") {
+  font(px, w, fam); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "alphabetic";
+  ctx.fillText(s, x, y);
+}
+const label = (s, x, y, color = C.muted, px = 26, align = "left") => text(s, x, y, color, px, 500, "Instrument Sans", align);
+
+// shared left side of every section banner
+function header(num, title, sub, t, size = 120) {
+  const lines = title.split("\n");
+  const two = lines.length > 1;
+  const ky = two ? 92 : 150;
+  flame(96, ky + 2, 44, t, C.ember, num);
+  text(String(num).padStart(2, "0"), 128, ky, C.ember, 34, 600, "Instrument Sans");
+  if (two) { text(lines[0], 80, 192, C.bone, size, 800, "Baloo 2"); text(lines[1], 80, 290, C.bone, size, 800, "Baloo 2"); }
+  else text(title, 80, 262, C.bone, size, 800, "Baloo 2");
+  if (sub) label(sub, 82, two ? 346 : 318, C.muted, 30);
+}
+
+function line(pts, color, width = 4, dash = null) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = "round"; ctx.lineCap = "round";
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.stroke(); ctx.restore();
+}
+const dot = (x, y, r, color) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); };
+const ring = (x, y, r, color, w = 3) => { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); };
+function rrect(x, y, w, h, r, fill, stroke, sw = 3) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = sw; ctx.stroke(); }
+}
+
+// retro sun: stacked discs, horizontal slits cut in the lower half that drift downward
+function sun(cx, cy, r, t, bg, slits = 6, colors = [C.crimson, C.ember, C.orange, C.amber]) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(cx - r - 2, cy - r - 2, 2 * r + 4, 2 * r + 4); ctx.clip();
+  colors.forEach((c, i) => dot(cx, cy, r * (1 - i * .2), c));
+  ctx.fillStyle = bg;
+  for (let i = 0; i < slits; i++) {
+    const p = (i + t) / slits;               // 0..1, drifting down toward the horizon
+    const y = cy - r * .62 + p * r * .62;
+    const h = 1 + p * r * .085;
+    ctx.fillRect(cx - r - 2, y, 2 * r + 4, h);
+  }
+  ctx.restore();
+}
+
+// stepped sky bands with wavy (shimmering) edges
+function bands(x0, x1, y0, y1, cols, t, amp = 5, waves = 2) {
+  const n = cols.length, bh = (y1 - y0) / n;
+  cols.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    const top = y0 + i * bh;
+    ctx.moveTo(x0, y1);
+    for (let x = x0; x <= x1; x += 8) {
+      const y = i === 0 ? top : top + amp * Math.sin(TAU * (x / 260 + waves * t) + i);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(x1, y1); ctx.closePath(); ctx.fill();
+  });
+}
+
+const BANNERS = {
+  // ------------------------------------------------------------ hero
+  "00-siesta": { h: 640, frames: 72, draw(t) {
+    const H = 640, hz = 470;
+    ctx.fillStyle = C.brand; ctx.fillRect(0, 0, W, H);
+    sun(1230, hz, 250, t, C.brand, 7);
+    // ground with sun reflection
+    ctx.fillStyle = C.ground; ctx.fillRect(0, hz, W, H - hz);
+    for (let i = 0; i < 6; i++) {
+      const y = hz + 14 + i * 26;
+      const half = (200 - i * 26) * (1 + .12 * Math.sin(TAU * (t * 2) + i * 1.3));
+      const shift = 10 * Math.sin(TAU * t + i);
+      ctx.fillStyle = [C.amber, C.orange, C.ember, C.crimson, C.deep, C.deep][i];
+      ctx.fillRect(1230 - half + shift, y, half * 2, 8);
+    }
+    wordmark(-10, 20, 860, t, C.bone);
+    label("Heat-stroke prevention tailored", 84, 372, C.bone, 40);
+    label("to your body's acclimatization.", 84, 422, C.bone, 40);
+    label("Built on the Sensor Bio band  ·  Hack the Waveform  ·  Austin, TX", 84, 580, C.muted, 26);
+  }},
+
+  // ------------------------------------------------------------ 01 waving sun
+  "01-project-overview": { h: 400, frames: 60, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(1, "Project Overview", "A short break, at the right time.", t);
+    const cx = 1290, cy = 200, n = 14;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * TAU / n);
+    for (let i = 0; i < n; i++) {
+      const a = i * TAU / n;
+      const L = 150 + 22 * Math.sin(TAU * t * 2 + i * 1.7);   // rays wave in and out
+      ctx.save(); ctx.rotate(a);
+      ctx.fillStyle = i % 2 ? C.orange : C.ember;
+      ctx.beginPath(); ctx.moveTo(98, -14); ctx.lineTo(L, 0); ctx.lineTo(98, 14); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    const r = 88 + 4 * Math.sin(TAU * t * 2);
+    dot(cx, cy, r, C.amber);
+    dot(cx, cy, r * .62, C.cream);
+    flame(cx, cy + 40, 84, t, C.ember, 2);
+  }},
+
+  // ------------------------------------------------------------ 02 crane in the heat
+  "02-inspiration": { h: 400, frames: 72, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    const x0 = 880;
+    bands(x0, W, 0, 400, [C.deep, C.crimson, C.ember, C.orange, C.amber], t, 6);
+    dot(1180, 250, 120, C.cream);
+    // skyline
+    ctx.fillStyle = C.bg;
+    [[900,300,70],[975,250,60],[1040,285,90],[1135,215,55],[1195,270,80],[1280,240,64],[1350,290,80],[1440,255,70],[1515,300,90]]
+      .forEach(([x, y, w]) => ctx.fillRect(x, y, w, 400 - y));
+    // crane
+    const mx = 1400, top = 70;
+    ctx.fillRect(mx - 10, top, 20, 400 - top);
+    ctx.fillRect(1180, top, 400, 16);
+    ctx.fillRect(1470, top + 16, 60, 28);           // counterweight
+    ctx.beginPath(); ctx.moveTo(mx - 10, top); ctx.lineTo(mx, top - 44); ctx.lineTo(mx + 10, top); ctx.fill();
+    line([[mx, top - 44], [1200, top + 2]], C.bg, 3);
+    line([[mx, top - 44], [1560, top + 2]], C.bg, 3);
+    // swinging hook with a steel beam
+    const sw = .12 * Math.sin(TAU * t);
+    ctx.save(); ctx.translate(1240, top + 16); ctx.rotate(sw);
+    line([[0, 0], [0, 120]], C.bg, 3);
+    ctx.fillStyle = C.bg; ctx.fillRect(-56, 120, 112, 14);
+    ctx.restore();
+    // rising heat lines
+    for (let i = 0; i < 4; i++) {
+      const p = (t + i / 4) % 1;
+      const y = 360 - p * 220, xs = 920 + i * 150;
+      const pts = [];
+      for (let k = 0; k <= 12; k++) pts.push([xs + k * 8, y - k * 3 + 6 * Math.sin(k * .9 + TAU * t * 2)]);
+      ctx.globalAlpha = Math.sin(Math.PI * p) * .9;
+      line(pts, C.cream, 3);
+      ctx.globalAlpha = 1;
+    }
+    header(2, "Inspiration", "Texas leads the US in construction heat deaths.", t);
+  }},
+
+  // ------------------------------------------------------------ 03 wrist traffic light
+  "03-what-it-does": { h: 400, frames: 100, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(3, "What It Does", "A traffic light on your wrist.", t);
+    const states = [
+      ["Working", "#5fd17a"], ["Strain rising", "#f2d04a"], ["Break now", C.ember],
+      ["On break", "#4a8df2"], ["Cleared", "#b06af2"]];
+    const i = Math.floor(t * 5), p = t * 5 - i;
+    const [name, col] = states[i];
+    const red = i === 2;
+    const jit = red ? 3 * Math.sin(TAU * t * 60) * (Math.sin(TAU * p * 2) > 0 ? 1 : 0) : 0;
+    const cx = 1240 + jit, cy = 175;
+    // strap
+    rrect(930, cy - 34, 620, 68, 34, C.surface, C.rule);
+    for (let k = 0; k < 5; k++) dot(1410 + k * 26, cy, 6, C.bg);
+    // pod
+    rrect(cx - 120, cy - 70, 240, 140, 46, C.ground, C.rule, 4);
+    const on = red ? (Math.sin(TAU * p * 4) > -.2) : true;
+    if (red) {
+      const q = (p * 4) % 1;
+      ctx.globalAlpha = 1 - q; ring(cx, cy, 30 + q * 70, C.ember, 4); ctx.globalAlpha = 1;
+    }
+    dot(cx, cy, 26, on ? col : C.rule);
+    ring(cx, cy, 26, C.rule, 3);
+    // pips for each state
+    states.forEach(([, c], k) => dot(1170 + k * 35, 300, 9, k === i ? c : C.rule));
+    label(name, 1240, 360, col, 34, "center");
+  }},
+
+  // ------------------------------------------------------------ 04 waveform
+  "04-sdk-and-biometric-data": { h: 400, frames: 90, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(4, "SDK &\nBiometric Data", "Per-second heart rate, live from the band.", t, 104);
+    const x0 = 1060, x1 = 1510, beatW = 112;           // 4 beats across
+    const ppg = ph => {
+      ph = ((ph % 1) + 1) % 1;
+      return Math.exp(-Math.pow((ph - .18) / .07, 2)) + .38 * Math.exp(-Math.pow((ph - .46) / .08, 2)) - .12;
+    };
+    const shift = t * 3;                                // 3 beats per loop
+    const pts = [];
+    for (let x = x0; x <= x1; x += 3) pts.push([x, 215 - 105 * ppg((x - x1) / beatW + shift)]);
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 2;
+    for (let g = 0; g < 4; g++) { ctx.beginPath(); ctx.moveTo(x0, 110 + g * 50); ctx.lineTo(x1, 110 + g * 50); ctx.stroke(); }
+    line(pts, C.ember, 5);
+    const last = pts[pts.length - 1];
+    dot(last[0], last[1], 10, C.bone);
+    // accelerometer strip
+    for (let a = 0; a < 3; a++) {
+      const q = [];
+      for (let x = x0; x <= x1; x += 4) q.push([x, 330 + a * 16 + 5 * Math.sin((x - x1) / 22 + TAU * t * (3 + a) + a)]);
+      line(q, [C.muted, C.rule, C.shade][a], 2);
+    }
+    const bump = Math.max(0, ppg(shift));
+    text("72", 1470, 76, C.amber, 56 + bump * 6, 800, "Baloo 2", "right");
+    label("bpm", 1478, 74, C.muted, 22);
+  }},
+
+  // ------------------------------------------------------------ 05 pipeline
+  "05-how-we-built-it": { h: 400, frames: 90, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(5, "How We Built It", "Band · iPhone · server · crew dashboard.", t);
+    const xs = [1050, 1215, 1380, 1540], y = 190;
+    line([[xs[0], y], [xs[3], y]], C.rule, 4);
+    // upstream heart-rate pulses
+    for (let k = 0; k < 4; k++) {
+      const p = (t * 2 + k / 4) % 1;
+      dot(xs[0] + p * (xs[3] - xs[0]), y - 12, 7, C.amber);
+    }
+    // downstream break command: server -> phone -> band, once per loop
+    const d = clamp((t - .35) / .3);
+    const arrived = t > .65 && t < .95;
+    if (d > 0 && d < 1) dot(xs[2] - d * (xs[2] - xs[0]), y + 12, 9, C.ember);
+    const names = ["Band", "iPhone", "Server", "Crew"];
+    xs.forEach((x, i) => {
+      rrect(x - 44, y - 44, 88, 88, 24, C.surface, C.rule, 3);
+      ctx.fillStyle = C.bone; ctx.strokeStyle = C.bone; ctx.lineWidth = 4;
+      if (i === 0) { rrect(x - 22, y - 14, 44, 28, 12, null, C.bone, 4); dot(x, y, 7, arrived && (Math.floor(t * 40) % 2 === 0) ? C.ember : "#5fd17a"); }
+      if (i === 1) { rrect(x - 15, y - 26, 30, 52, 8, null, C.bone, 4); dot(x, y + 17, 3, C.bone); }
+      if (i === 2) { for (let r = 0; r < 3; r++) rrect(x - 22, y - 23 + r * 16, 44, 12, 3, null, C.bone, 3); }
+      if (i === 3) { for (let r = 0; r < 4; r++) rrect(x - 22 + (r % 2) * 24, y - 22 + Math.floor(r / 2) * 24, 20, 20, 4, r === 1 && arrived ? C.ember : null, C.bone, 3); }
+      label(names[i], x, y + 86, C.muted, 24, "center");
+    });
+    label("heart rate", 1132, y - 34, C.amber, 20, "center");
+    label("break now", 1297, y + 44, C.ember, 20, "center");
+  }},
+
+  // ------------------------------------------------------------ 06 core temp forecast
+  "06-invention-and-innovation": { h: 400, frames: 120, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(6, "Invention &\nInnovation", "Warns before the limit, not after collapse.", t);
+    const X = m => 930 + m / 32 * 600, Y = c => 330 - (c - 37) / 1.4 * 250;
+    const core = m => 37.1 + .0124 * Math.pow(m, 1.3);
+    ctx.globalAlpha = fadeOut(t);
+    // axes
+    line([[X(0), Y(37)], [X(32), Y(37)]], C.rule, 2);
+    line([[X(0), Y(38)], [X(32), Y(38)]], C.muted, 2, [10, 10]);
+    label("38.0 °C limit", X(0), Y(38) - 12, C.muted, 20);
+    [0, 10, 20, 30].forEach(m => label(m + " min", X(m), 362, C.muted, 18, "center"));
+    const m = 30 * ease(t / .62);
+    // forecast cone from minute 22
+    if (m >= 22) {
+      const g = easeOut((m - 22) / 3);
+      const c0 = core(22), slope = (core(22) - core(17)) / 5;
+      ctx.fillStyle = C.surface; ctx.strokeStyle = C.rule; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(X(22), Y(c0));
+      ctx.lineTo(X(22 + 10 * g), Y(c0 + slope * 10 * g + .18 * g));
+      ctx.lineTo(X(22 + 10 * g), Y(c0 + slope * 10 * g - .18 * g));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      line([[X(22), Y(c0)], [X(22 + 10 * g), Y(c0 + slope * 10 * g)]], C.amber, 2, [6, 8]);
+      // alert pin
+      const drop = easeOut((m - 22) / 1.5);
+      line([[X(22), Y(38.45)], [X(22), Y(37)]], C.ember, 3);
+      dot(X(22), Y(38.45) - 30 * (1 - drop), 9, C.ember);
+      label("Siesta alert · min 22", X(22) - 14, Y(38.45) + 6, C.ember, 22, "right");
+    }
+    const pts = [];
+    for (let k = 0; k <= m; k += .25) pts.push([X(k), Y(core(k))]);
+    if (pts.length > 1) line(pts, C.orange, 5);
+    if (pts.length) dot(...pts[pts.length - 1], 8, C.bone);
+    if (m >= 27) {
+      dot(X(27), Y(38), 10, C.crimson); ring(X(27), Y(38), 10, C.bone, 3);
+      label("min 27", X(27) + 18, Y(38) + 34, C.bone, 20);
+    }
+    ctx.globalAlpha = 1;
+  }},
+
+  // ------------------------------------------------------------ 07 recovery
+  "07-health-outcomes": { h: 400, frames: 110, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(7, "Health Outcomes", "Heat stroke is survivable when caught early.", t, 108);
+    const data = [[0, 155], [1, 132], [2, 110], [3, 99], [4, 95], [5, 93]];
+    const X = m => 1040 + m / 5 * 300, Y = b => 320 - (b - 85) / 80 * 240;
+    const hr = m => { const i = Math.min(4, Math.floor(m)), f = m - i; const a = data[i][1], b = data[i + 1][1]; return a + (b - a) * (f * f * (3 - 2 * f)); };
+    ctx.globalAlpha = fadeOut(t);
+    line([[X(0), Y(110)], [X(5), Y(110)]], C.muted, 2, [10, 10]);
+    label("110 bpm", X(5) + 12, Y(110) + 7, C.muted, 20);
+    const m = 5 * ease(t / .6);
+    const pts = [];
+    for (let k = 0; k <= m; k += .05) pts.push([X(k), Y(hr(k))]);
+    if (pts.length > 1) line(pts, C.shade, 5);
+    dot(X(m), Y(hr(m)), 9, C.bone);
+    text(String(Math.round(hr(m))), 1540, 170, hr(m) < 110 ? C.shade : C.ember, 96, 800, "Baloo 2", "right");
+    label("bpm", 1540, 200, C.muted, 22, "right");
+    if (m >= 2) {
+      const g = easeOut((m - 2) / 1.2);
+      ring(1500, 280, 34, C.rule, 4);
+      ctx.strokeStyle = C.shade; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(1500, 280, 34, -Math.PI / 2, -Math.PI / 2 + TAU * g); ctx.stroke();
+      if (g > .5) line([[1486, 281], [1496, 292], [1516, 270]].slice(0, g > .8 ? 3 : 2), C.shade, 5);
+      label("Cleared", 1500, 350, C.shade, 26, "center");
+    }
+    ctx.globalAlpha = 1;
+  }},
+
+  // ------------------------------------------------------------ 08 bike + filtering
+  "08-challenges": { h: 400, frames: 110, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(8, "Challenges", "No Texas summer in December.", t);
+    // wheel
+    const cx = 1010, cy = 200, R = 95, rot = TAU * t * 4;
+    ring(cx, cy, R, C.muted, 8);
+    ring(cx, cy, R - 16, C.rule, 3);
+    for (let k = 0; k < 8; k++) {
+      const a = rot + k * TAU / 8;
+      line([[cx, cy], [cx + Math.cos(a) * (R - 8), cy + Math.sin(a) * (R - 8)]], C.rule, 3);
+    }
+    const ca = rot / 2;
+    line([[cx, cy], [cx + Math.cos(ca) * 46, cy + Math.sin(ca) * 46]], C.bone, 8);
+    dot(cx, cy, 12, C.bone);
+    label("82 rpm", cx, 345, C.muted, 22, "center");
+    // signal: noisy right of the sweep, clean left of it
+    const x0 = 1160, x1 = 1550;
+    const ppg = ph => { ph = ((ph % 1) + 1) % 1; return Math.exp(-Math.pow((ph - .18) / .07, 2)) + .38 * Math.exp(-Math.pow((ph - .46) / .08, 2)); };
+    const sweep = x0 + (x1 - x0) * ease(clamp(t / .7));
+    const a = fadeOut(t, .9, 1);
+    const clean = [], noisy = [];
+    for (let x = x0; x <= x1; x += 3) {
+      const base = ppg((x - x0) / 96);
+      const y1 = 210 - 90 * base;
+      const y2 = y1 - 38 * Math.sin((x - x0) / 15 + TAU * t * 4) - 14 * Math.sin((x - x0) / 7.5);
+      if (x <= sweep) clean.push([x, y1]); else noisy.push([x, y2]);
+    }
+    if (noisy.length > 1) line(noisy, C.rule, 4);
+    ctx.globalAlpha = a;
+    if (clean.length > 1) line(clean, C.ember, 5);
+    ctx.globalAlpha = 1;
+    if (t < .72) line([[sweep, 80], [sweep, 300]], C.amber, 3);
+    label(t < .72 ? "filtering cadence…" : "heart rate", 1355, 345, t < .72 ? C.amber : C.ember, 22, "center");
+  }},
+
+  // ------------------------------------------------------------ 09 counters
+  "09-accomplishments": { h: 400, frames: 100, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(9, "Accomplishments", "Three days, one band, a working product.", t, 100);
+    const stats = [[68, "commits"], [9400, "lines of code"], [55, "tests"]];
+    const p = ease(t / .45);
+    ctx.globalAlpha = fadeOut(t, .9, .99);
+    stats.forEach(([n, l], i) => {
+      const x = 1110 + i * 180;
+      const v = Math.round(n * p);
+      text(v.toLocaleString("en-US"), x, 210, [C.amber, C.orange, C.ember][i], 70, 800, "Baloo 2", "center");
+      label(l, x, 250, C.muted, 24, "center");
+      const q = easeOut((t - .3 - i * .08) / .2);
+      ctx.fillStyle = C.rule; ctx.fillRect(x - 64, 280, 128, 6);
+      ctx.fillStyle = [C.amber, C.orange, C.ember][i]; ctx.fillRect(x - 64, 280, 128 * q, 6);
+    });
+    ctx.globalAlpha = 1;
+    // little flames dancing over the counters once they land
+    if (t > .45) [1110, 1290, 1470].forEach((x, i) => flame(x + 72, 140, 34 * easeOut((t - .45 - i * .05) / .1), t, C.ember, i + 4));
+  }},
+
+  // ------------------------------------------------------------ 10 road to the horizon
+  "10-whats-next": { h: 400, frames: 80, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    const x0 = 880, hz = 190, vx = 1240;
+    bands(x0, W, 0, hz, [C.ground, C.deep, C.crimson, C.ember], t, 0);
+    sun(vx, hz, 120, t, C.ember, 5, [C.orange, C.amber, C.cream]);
+    ctx.fillStyle = C.ground; ctx.fillRect(x0, hz, W - x0, 400 - hz);
+    // perspective grid
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, hz, W - x0, 400 - hz); ctx.clip();
+    for (let k = -8; k <= 8; k++) line([[vx, hz], [vx + k * 140, 400 + 40]], C.deep, 3);
+    for (let i = 0; i < 8; i++) {
+      const z = 8 - ((i + t) % 8);                    // distance, shrinking toward the viewer
+      const y = hz + 260 / (z + .4);
+      if (y < 400) line([[x0, y], [W, y]], C.crimson, 3);
+    }
+    // road
+    ctx.fillStyle = C.bg;
+    ctx.beginPath(); ctx.moveTo(vx - 6, hz); ctx.lineTo(vx + 6, hz); ctx.lineTo(vx + 190, 400); ctx.lineTo(vx - 190, 400); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const z = 8 - ((i * 1 + t * 2) % 8);
+      const y = hz + 260 / (z + .4), y2 = hz + 260 / (z + .4 - .45);
+      const w1 = (y - hz) / 210 * 10, w2 = (Math.min(y2, 420) - hz) / 210 * 10;
+      if (y < 400) { ctx.fillStyle = C.amber; ctx.beginPath(); ctx.moveTo(vx - w1, y); ctx.lineTo(vx + w1, y); ctx.lineTo(vx + w2, Math.min(y2, 420)); ctx.lineTo(vx - w2, Math.min(y2, 420)); ctx.fill(); }
+    }
+    ctx.restore();
+    header(10, "What's Next", "From a gym bike to a Texas job site.", t);
+  }},
+};
+
+window.BANNERS = BANNERS;
+window.setup = name => { const b = BANNERS[name]; cv.width = W; cv.height = b.h; return { h: b.h, frames: b.frames }; };
+window.drawFrame = (name, t) => { BANNERS[name].draw(t); return cv.toDataURL("image/png"); };
+window.ready = Promise.all([
+  document.fonts.load('800 100px "Baloo 2"'),
+  document.fonts.load('600 30px "Instrument Sans"'),
+  document.fonts.load('500 30px "Instrument Sans"'),
+]);
+</script>
+</body>
+</html>
