@@ -108,7 +108,8 @@ struct TabBar: View {
     }
 }
 
-/// Phone dropped or fell with the worker: an impact over ~3 g, then about 5 s with almost no movement.
+/// Phone dropped or fell with the worker: an impact over ~4 g, then about 5 s with almost no movement.
+/// (3 g fired on ordinary knocks; the stillness check is stricter too.)
 @Observable
 final class CollapseDetector {
     @ObservationIgnored private let motion = CMMotionManager()
@@ -122,10 +123,10 @@ final class CollapseDetector {
         motion.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
             guard let self, let a = data?.acceleration else { return }
             let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
-            if g > 3.0 { self.impactAt = .now; self.still = []; return }
+            if g > 4.0 { self.impactAt = .now; self.still = []; return }
             guard let t = self.impactAt else { return }
             self.still.append(abs(g - 1))
-            if self.still.suffix(25).contains(where: { $0 > 0.15 }) && Date().timeIntervalSince(t) > 1 { self.impactAt = nil; return }
+            if self.still.suffix(25).contains(where: { $0 > 0.08 }) && Date().timeIntervalSince(t) > 1 { self.impactAt = nil; return }
             if Date().timeIntervalSince(t) > 5 {
                 self.impactAt = nil
                 self.onCollapse?()

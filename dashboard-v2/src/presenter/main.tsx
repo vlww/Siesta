@@ -16,7 +16,7 @@ function Controls() {
   const [heatSrc, setHeatSrc] = useState<string>("…");
   useEffect(() => { fetch("/api/today").then((r) => r.json()).then((t) => setHeatSrc(`${t.heat?.source ?? "?"} · ${t.heat?.label ?? ""}`)).catch(() => {}); }, []);
   const led = s?.led ?? { color: "off", blink: false };
-  const ledColor: Record<string, string> = { blue: "#6f9fd8", amber: "#f2b45a", red: "#e0401c", green: "#8db7b9", off: "#33201b" };
+  const ledColor: Record<string, string> = { blue: "#6f9fd8", amber: "#f2b45a", yellow: "#f2d45a", red: "#e0401c", green: "#7cc47f", purple: "#b48ad8", off: "#33201b" };
   const btn = (label: string, m: object, cls = "") => (
     <button className={`pbtn ${cls}`} onClick={() => live.send(m)}>{label}</button>
   );

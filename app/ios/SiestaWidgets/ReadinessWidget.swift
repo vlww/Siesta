@@ -22,15 +22,20 @@ struct ReadinessProvider: TimelineProvider {
         }
     }
 
-    /// Reads today's readiness + heat from the Siesta server (same address the app uses).
+    /// Today's readiness + heat: fresh from the Siesta server when it answers, else the copy the app last saved.
     func load() async -> ReadinessEntry? {
-        let base = UserDefaults(suiteName: "group.vl.Siesta")?.string(forKey: "server") ?? "http://localhost:8000"
-        guard let url = URL(string: base + "/api/today"),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let g = UserDefaults(suiteName: "group.vl.Siesta")
+        var data: Data?
+        if let base = g?.string(forKey: "server"), let url = URL(string: base + "/api/today") {
+            var req = URLRequest(url: url); req.timeoutInterval = 8
+            if let (d, r) = try? await URLSession.shared.data(for: req), (r as? HTTPURLResponse)?.statusCode == 200 { data = d }
+        }
+        if data == nil { data = g?.data(forKey: "today") }
+        guard let data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         let score = obj["score"] as? Int
         let hours = (obj["hours"] as? [[String: Any]] ?? []).compactMap { h -> (Int, Double, Double)? in
-            guard let hr = h["hour"] as? Int, let hi = h["hi"] as? Double, let eff = h["eff"] as? Double else { return nil }
+            guard let hr = h["hour"] as? Int, let hi = (h["hi"] as? NSNumber)?.doubleValue,
+                  let eff = (h["eff"] as? NSNumber)?.doubleValue else { return nil }
             return (hr, hi, eff)
         }
         return ReadinessEntry(date: .now, score: score, hours: hours)

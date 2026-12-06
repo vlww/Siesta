@@ -19,7 +19,8 @@ struct ShiftView: View {
                     vitals
                     live.opacity(dimmed ? 0.45 : 1).animation(S.spring, value: dimmed)
                     PrimaryButton(title: "End session", bg: S.surface, fg: S.bone) { store.endShift() }
-                        .padding(.bottom, 24).id("actions")
+                        .id("actions")
+                    CallHelpButton().frame(maxWidth: .infinity).padding(.bottom, 24)
                 } else {
                     idle.enter()
                 }
@@ -103,16 +104,21 @@ struct ShiftView: View {
         let m = store.model
         let data = ChartData.build(model: m, secs: store.secs, band: store.bandMinutes, alerts: store.shift?.alerts_log ?? [], limit: store.hrLimit)
         return VStack(alignment: .leading, spacing: 26) {
-            PulseRibbon(beats: store.beats, ibi: store.lastIbi, hr: m.hrNow, limit: store.hrLimit, live: !dimmed)
-                .frame(height: 110).id("pulse")
-            ShiftCharts(data: data, fmt: store.temp).id("charts")
+            let tint = store.provisional ? S.cream : S.bone
+            if store.provisional { Caption("Estimates until the first full minute", color: S.cream) }
+            ShiftCharts(data: data, fmt: store.temp, tint: tint).id("charts")
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     SectionTitle("Strain map")
                     Spacer()
-                    if let s = m.strainNow { Caption(Strain.zone(s).rawValue, color: S.strain(s)) }
+                    if let s = store.strainLive { Caption(Strain.zone(s).rawValue, color: S.strain(s)) }
                 }
-                StrainMap(minutes: m.minutes, core: m.core, hr: m.hr, limit: store.hrLimit, fmt: store.temp).frame(height: 230)
+                if store.provisional {
+                    StrainMap(minutes: store.secs.map(\.t), core: store.secs.map(\.core), hr: store.secs.map(\.hr),
+                              limit: store.hrLimit, fmt: store.temp, tint: tint).frame(height: 230)
+                } else {
+                    StrainMap(minutes: m.minutes, core: m.core, hr: m.hr, limit: store.hrLimit, fmt: store.temp).frame(height: 230)
+                }
             }
             .id("strain")
         }
@@ -131,12 +137,8 @@ struct ShiftView: View {
                 .frame(width: 220, height: 220)
                 .frame(maxWidth: .infinity)
             }
-            if store.starting {
-                Caption("Reading your first minute")
-                QuietButton(title: "Cancel", color: S.muted) { store.endShift() }
-            } else {
-                PrimaryButton(title: "Start session") { store.startShift() }
-            }
+            PrimaryButton(title: "Start session") { store.startShift() }
+            CallHelpButton().frame(maxWidth: .infinity)
             if let last = store.allShifts.first {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -157,9 +159,10 @@ struct LightChip: View {
     var body: some View {
         let (text, color): (String, Color) = switch light {
         case .breakNow: ("Band red", S.ember)
-        case .soon: ("Band amber", S.amber)
-        case .cleared: ("Band green", S.shade)
-        case .pairing, .paired: ("Band blue", Color(hex: 0x6f9fd8))
+        case .elevated: ("Band yellow", S.amber)
+        case .working: ("Band green", Color(hex: 0x7cc47f))
+        case .cleared: ("Band purple", Color(hex: 0xb48ad8))
+        case .pairing, .paired, .starting, .onBreak: ("Band blue", Color(hex: 0x6f9fd8))
         case .off: ("Band on", S.shade)
         }
         Chip(text: text, color: color)

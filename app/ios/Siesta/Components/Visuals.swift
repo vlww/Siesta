@@ -1,71 +1,5 @@
 import SwiftUI
 
-// MARK: - Pulse ribbon
-/// Scrolling heartbeat: a pulse shape at every real beat. The trace rides at the current heart rate on a
-/// 60-200 bpm scale, with a faint line at the personal limit (180 − age).
-struct PulseRibbon: View {
-    let beats: [Double]
-    let ibi: Double
-    let hr: Double?
-    let limit: Int
-    let live: Bool
-    var windowS: Double = 4
-    @Environment(\.accessibilityReduceMotion) private var reduce
-
-    static func pulse(_ t: Double, _ ibi: Double) -> Double {
-        let k = min(1, max(0.55, ibi / 0.8)), u = t / k
-        if u < 0 { return 0 }
-        if u < 0.07 { return sin(u / 0.07 * .pi / 2) }
-        if u < 0.26 { return 1 - 0.62 * pow((u - 0.07) / 0.19, 0.8) }
-        if u < 0.30 { return 0.38 - 0.1 * (u - 0.26) / 0.04 }
-        if u < 0.36 { return 0.28 + 0.1 * sin((u - 0.3) / 0.06 * .pi) }
-        if u < 0.70 { return 0.28 * pow(1 - (u - 0.36) / 0.34, 1.6) }
-        return 0
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Caption("Pulse")
-                Spacer()
-                Text(hr.map { "\(Int($0.rounded()))" } ?? "").font(S.num(40)).foregroundStyle(!live ? S.muted : over ? S.ember : S.bone)
-                    .contentTransition(.numericText()).animation(S.spring, value: hr)
-                Caption("bpm")
-            }
-            TimelineView(.animation(paused: !live || reduce)) { ctx in
-                let media = ctx.date.timeIntervalSinceNow + CACurrentMediaTime()
-                Canvas { g, size in
-                    let amp = min(size.height * 0.4, 34)
-                    let yOf = { (bpm: Double) in amp + 6 + (size.height - amp - 10) * (1 - CGFloat((min(200, max(60, bpm)) - 60) / 140)) }
-                    // personal limit
-                    var lim = Path(); let ly = yOf(Double(limit))
-                    lim.move(to: CGPoint(x: 0, y: ly)); lim.addLine(to: CGPoint(x: size.width, y: ly))
-                    g.stroke(lim, with: .color(S.ember.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                    g.draw(Text("limit \(limit)").font(S.label).foregroundStyle(S.ember.opacity(0.9)), at: CGPoint(x: size.width, y: ly + 10), anchor: .trailing)
-                    // trace
-                    let base = yOf(hr ?? 100)
-                    var p = Path()
-                    var x: CGFloat = 0
-                    let t0 = media - 0.25
-                    while x <= size.width {
-                        let t = t0 - windowS * (1 - Double(x / size.width))
-                        var y = 0.0
-                        if live { for b in beats where t >= b && t - b < 0.9 { y += Self.pulse(t - b, ibi) } }
-                        let pt = CGPoint(x: x, y: base - CGFloat(min(1.15, y)) * amp)
-                        if x == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-                        x += 2
-                    }
-                    g.addFilter(.shadow(color: S.bone.opacity(live ? 0.4 : 0), radius: 5))
-                    g.stroke(p, with: .color(live ? S.bone : S.rule), style: StrokeStyle(lineWidth: 2.2, lineJoin: .round))
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(hr.map { "Heart rate \(Int($0)), limit \(limit)" } ?? "Heart rate unavailable")
-    }
-    private var over: Bool { (hr ?? 0) > Double(limit) }
-}
-
 // MARK: - Ring
 struct Ring: View {
     let frac: Double
@@ -162,6 +96,7 @@ struct StrainMap: View {
     let limit: Int
     var trailMin = 10.0
     var fmt: (Double) -> String = { String(format: "%.1f°", $0) }
+    var tint: Color = S.bone            // cream while the first minute is estimated
     private let x0 = 36.8, x1 = 39.5, y0 = 60.0, y1 = 190.0
 
     var body: some View {
@@ -195,14 +130,14 @@ struct StrainMap: View {
                 let age = mNow - minutes[b]
                 var seg = Path()
                 seg.move(to: CGPoint(x: xs(core[a]), y: ys(hr[a]))); seg.addLine(to: CGPoint(x: xs(core[b]), y: ys(hr[b])))
-                g.stroke(seg, with: .color(S.bone.opacity(max(0.06, 0.9 * (1 - age / trailMin)))),
+                g.stroke(seg, with: .color(tint.opacity(max(0.06, 0.9 * (1 - age / trailMin)))),
                          style: StrokeStyle(lineWidth: 3.5 * (1 - age / (trailMin * 1.6)), lineCap: .round))
             }
             let p = CGPoint(x: xs(cNow), y: ys(hNow))
             for (r, o) in [(18.0, 0.10), (11.0, 0.22)] {
-                g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(S.bone.opacity(o)))
+                g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(tint.opacity(o)))
             }
-            g.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(S.bone))
+            g.fill(Path(ellipseIn: CGRect(x: p.x - 6, y: p.y - 6, width: 12, height: 12)), with: .color(tint))
         }
         .accessibilityElement()
         .accessibilityLabel("Strain map, heart rate by core")

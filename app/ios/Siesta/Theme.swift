@@ -10,6 +10,7 @@ enum S {
     static let muted = Color(hex: 0xa8968c)
     static let brand = Color(hex: 0x6d1530)
     static let amber = Color(hex: 0xf2b45a)
+    static let cream = Color(hex: 0xf2dc9b)     // estimated values in the first minute of a session
     static let orange = Color(hex: 0xef7a2a)
     static let ember = Color(hex: 0xe0401c)
     static let crimson = Color(hex: 0xb0120c)

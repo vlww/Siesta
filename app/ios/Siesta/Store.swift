@@ -4,6 +4,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 import AudioToolbox
+import WidgetKit
 import Security
 
 enum Tab: Hashable { case today, shift, history, me }
@@ -88,7 +89,10 @@ final class Store {
     @ObservationIgnored private var shiftStartEpoch: Double?
     @ObservationIgnored private var secTimer: Timer?
     @ObservationIgnored private var lastBandHR: (t: Double, hr: Double)?
-    @ObservationIgnored private var softWarned: Double?
+    @ObservationIgnored private var lightStartedAt: Date?
+    @ObservationIgnored private var lightSentAt = Date.distantPast
+    /// The break cleared and "Back to it" not tapped yet: the band shows purple.
+    var breakOver = false
     @ObservationIgnored private let d = UserDefaults.standard
     /// Screenshot mode: `-shot name` or `-shot name@anchor` (scrolls to a section).
     let shotArg = ProcessInfo.processInfo.arguments.drop { $0 != "-shot" }.dropFirst().first
@@ -107,9 +111,9 @@ final class Store {
         server = d.string(forKey: "server") ?? "http://localhost:8000"
         age = d.object(forKey: "age") as? Int ?? 20
         firstHeatDay = d.object(forKey: "firstHeatDay") as? Date ?? Calendar.current.date(byAdding: .day, value: -2, to: .now)!
-        contact = d.string(forKey: "contact") ?? "Maria"
+        contact = d.string(forKey: "contact").flatMap { $0 == "Maria" ? nil : $0 } ?? "Mom"
         contactPhone = d.string(forKey: "contactPhone") ?? ""
-        crewLead = d.string(forKey: "crewLead") ?? "Sam"
+        crewLead = d.string(forKey: "crewLead").flatMap { $0 == "Sam" ? nil : $0 } ?? "Ani"
         fahrenheit = d.object(forKey: "fahrenheit") as? Bool ?? true
         onboarded = d.bool(forKey: "onboarded")
         // v3.2: start once from the welcome screen so pairing can be tested from the top
@@ -152,6 +156,7 @@ final class Store {
         pairStatus = pairSource.status
         BandLog.sink = { [weak self] m in self?.send(["type": "log", "msg": m]) }
         sdk?.restore()
+        activity.end()   // a Live Activity left from an earlier run; a running session starts a new one
         UserDefaults(suiteName: "group.vl.Siesta")?.set(server, forKey: "server")
     }
 
@@ -159,6 +164,7 @@ final class Store {
         d.set(server, forKey: "server"); d.set(age, forKey: "age"); d.set(firstHeatDay, forKey: "firstHeatDay")
         d.set(contact, forKey: "contact"); d.set(contactPhone, forKey: "contactPhone"); d.set(crewLead, forKey: "crewLead")
         d.set(fahrenheit, forKey: "fahrenheit"); d.set(onboarded, forKey: "onboarded")
+        UserDefaults(suiteName: "group.vl.Siesta")?.set(server, forKey: "server")
         d.set(recoveryTau, forKey: "recoveryTau"); d.set(recoveryBreaks, forKey: "recoveryBreaks"); d.set(manualHeat, forKey: "manualHeat")
     }
 
@@ -166,7 +172,9 @@ final class Store {
     var hrLimit: Int { 180 - age }
     var acclimatizationDay: Int { max(1, (Calendar.current.dateComponents([.day], from: firstHeatDay, to: .now).day ?? 0) + 1) }
     var state: String { shift?.shift_state ?? "off" }
-    var onShift: Bool { state != "off" }
+    var onShift: Bool { state != "off" || starting }
+    /// Start tapped, first full minute not in yet: numbers come from the band's per-second heart rate (estimates).
+    var provisional: Bool { starting && model.minutes.isEmpty }
     var isBreak: Bool { state == "break" }
     var justCleared: Bool { state == "cleared" && (model.rest.last ?? false) && !wentBack }
     /// Set by "Back to it": the server stays "cleared" until the next minute, but you've already gone back.
@@ -205,7 +213,8 @@ final class Store {
 
     /// Next break in minutes, counting down between minute updates; only moves down within a work block.
     func nextBreak(at now: Date) -> Double? {
-        guard let nb = model.nextBreak.next, let s = shift else { return nil }
+        guard let raw = model.nextBreak.next, let s = shift else { return nil }
+        let nb = min(Self.maxWork, raw)
         let elapsed = min(1, now.timeIntervalSince(recvAt) * max(1, s.rate) / 60)
         var v = max(0, nb - elapsed)
         if let f = floor, f.block == model.blockStart { v = min(v, f.v) }
@@ -215,15 +224,19 @@ final class Store {
 
     /// Expected reset spacing by heat zone (prototype rule, same as models/breaks.py RESET_EVERY).
     static let resetEvery = ["Caution": 50.0, "Extreme caution": 40.0, "Danger": 25.0, "Extreme danger": 20.0]
+    /// Longest stretch without a break: one an hour (prototype rule; the server's default floor is the same).
+    static let maxWork = 60.0
 
     /// Next break, estimated: the live prediction when there is one, else today's plan spacing for the heat right now.
     func breakEstimate(at now: Date) -> Double? {
         if let nb = nextBreak(at: now) { return nb }
-        guard let m = model.minutes.last, let t = today else { return nil }
+        let m = model.minutes.last ?? (starting ? 0 : -1)
+        guard m >= 0 else { return nil }
+        guard let t = today else { return Self.maxWork - (m - model.blockStart) }
         let mod = Calendar.current.component(.hour, from: now) * 60 + Calendar.current.component(.minute, from: now)
         let zone = t.blocks.first { $0.start <= mod && mod < $0.end }?.zone ?? t.plan?.zone ?? "Caution"
         guard let every = Self.resetEvery[zone] else { return nil }
-        return max(0, every - (m - model.blockStart))
+        return max(0, min(Self.maxWork, every) - (m - model.blockStart))
     }
 
     /// How hot you're running right now, in plain words: the worse of heart rate (vs. 180 − age) and core temp (est.).
@@ -293,7 +306,13 @@ final class Store {
         if let t: Today = try? await get("/api/today" + q) {
             today = shot == "baseline" ? t.asBaseline() : t
             todayAt = .now
-            if shot == nil, let data = try? JSONEncoder().encode(t) { d.set(data, forKey: "cacheToday"); d.set(todayAt, forKey: "cacheAt") }
+            if shot == nil, let data = try? JSONEncoder().encode(t) {
+                d.set(data, forKey: "cacheToday"); d.set(todayAt, forKey: "cacheAt")
+                // the Home Screen widget reads today's readiness from the shared app group
+                let g = UserDefaults(suiteName: "group.vl.Siesta")
+                g?.set(data, forKey: "today"); g?.set(server, forKey: "server")
+                WidgetCenter.shared.reloadAllTimelines()
+            }
         }
         if let h: [PastShift] = try? await get("/api/history") {
             history = h.filter { !$0.id.hasPrefix("live") } + h.filter { $0.id.hasPrefix("live") }
@@ -446,11 +465,6 @@ final class Store {
         if let mnow = st.minute, mnow != lastMinute {
             lastMinute = mnow
             if secs.isEmpty || secTimer == nil { beginSeconds(at: st) }
-            // amber: a break is under 2 minutes away (once per work block)
-            if st.shift_state == "working", let nb = model.nextBreak.next, nb < 2, softWarned != model.blockStart {
-                softWarned = model.blockStart
-                Task { await source.light(.soon) }
-            }
             if st.shift_state == "working" { UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.4) }
             // heart rate still rising during an unanswered alert: escalate to the call
             if case .breakNow(let since) = alarm, model.hr.count >= 3,
@@ -463,10 +477,12 @@ final class Store {
             summary = ShiftSummary(model: model, start: Date().addingTimeInterval(-Double(model.minutes.count) * 60), end: .now,
                                    alerts: st.alerts_log ?? [])
         }
+        syncLight()
         pushActivity()
     }
 
     func pushActivity() {
+        guard onShift else { return }
         let phase: ShiftActivityAttributes.Phase
         switch state {
         case "alert": phase = .breakNow
@@ -502,23 +518,63 @@ final class Store {
     /// minute's average heart rate so far (the minute update replaces it; alerts use minute data only).
     private func beginSeconds(at st: ShiftState) {
         if shiftStartEpoch == nil { shiftStartEpoch = Date().timeIntervalSince1970 - (st.minute ?? 0) * 60 / max(1, st.rate) }
+        startSecondTimer()
+    }
+
+    private func startSecondTimer() {
         guard secTimer == nil else { return }
         secTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tickSecond() }
         }
     }
 
+    /// Strain right now: the newest per-second point, else the newest minute.
+    var strainLive: Double? {
+        if let p = secs.last { return Strain.index(core: p.core, hr: p.hr) }
+        return model.strainNow
+    }
+
+    /// The band's light for the session: blue 3 s at start, green working, yellow when strain is moderate or more
+    /// or a break is under 3 min away, red for Break now (set by the alert), blue on a break, purple once cleared.
+    func syncLight() {
+        guard onShift, onboarded || shot != nil else { return }
+        if let s = lightStartedAt, Date().timeIntervalSince(s) < 3 { return }
+        let want: BandLight
+        switch state {
+        case "alert": return
+        case "break": want = .onBreak
+        default:
+            let soon = (model.nextBreak.next ?? 99) < 3
+            want = breakOver ? .cleared : ((strainLive ?? 0) >= 5 || soon) ? .elevated : .working
+        }
+        guard want != band.light || Date().timeIntervalSince(lightSentAt) > 55 else { return }
+        lightSentAt = .now
+        Task { await source.light(want) }
+    }
+
     private func tickSecond() {
-        guard onShift, let s = shift, let m0 = model.minutes.last, let last = model.estimates.last else { return }
-        let rate = max(1, s.rate)
-        let frac = min(0.999, Date().timeIntervalSince(recvAt) * rate / 60)
-        let t = m0 + frac
+        guard onShift else { return }
+        syncLight()
+        let m0 = model.minutes.last
+        let last = model.estimates.last ?? CoreTemp.Estimate(core: CoreTemp.ct0, sd: 0, v: 0)
+        let t: Double, frac: Double, minuteStart: Double
+        if (bandLive || local != nil), let t0 = shiftStartEpoch {
+            // the band: real shift time; minute m (the average of m..m+1) arrives at m+1
+            t = (Date().timeIntervalSince1970 - t0) / 60
+            minuteStart = m0.map { $0 + 1 } ?? 0
+            frac = min(0.999, max(0, t - minuteStart))
+        } else {
+            guard let m0, model.estimates.last != nil else { return }
+            frac = min(0.999, Date().timeIntervalSince(recvAt) * max(1, shift?.rate ?? 1) / 60)
+            t = m0 + frac
+            minuteStart = m0
+        }
         let hr: Double
         if bandLive, let b = lastBandHR, Date().timeIntervalSince1970 - b.t < 10 { hr = b.hr }
         else if !beats.isEmpty, CACurrentMediaTime() - (beats.last ?? 0) < 5 { hr = 60 / max(0.3, lastIbi) }
         else { hr = model.hrNow ?? 0 }
         guard hr > 0 else { return }
-        let inMinute = secs.filter { $0.t > m0 }.map(\.hr) + [hr]
+        let inMinute = secs.filter { $0.t > minuteStart }.map(\.hr) + [hr]
         let avg = inMinute.reduce(0, +) / Double(inMinute.count)
         let (next, _) = CoreTemp.step(ct: last.core, v: last.v, hr: avg)
         let core = last.core + (next - last.core) * frac
@@ -532,6 +588,17 @@ final class Store {
         if ws == nil { connect() }
         secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil; lastMinute = nil
         starting = shot == nil
+        breakOver = false
+        if starting {
+            // the Live screen starts now: per-second heart rate and estimates until the first full minute
+            shiftStartEpoch = Date().timeIntervalSince1970
+            model = ShiftModel(); model.age = age
+            secTimer?.invalidate(); secTimer = nil
+            startSecondTimer()
+            activity.start(worker: "You")
+            lightStartedAt = .now
+            Task { await source.light(.starting) }
+        }
         if !online && shot == nil {
             // no server: run the session here from the band's heart rate
             if sdk != nil { setBackup(false) }
@@ -550,6 +617,8 @@ final class Store {
         let rec = ShiftSummary(model: model, start: shiftStartEpoch.map { Date(timeIntervalSince1970: $0) } ?? .now,
                                end: .now, alerts: shift?.alerts_log ?? [])
         starting = false
+        breakOver = false; lightStartedAt = nil
+        Task { await source.light(.off) }
         source.stopRecording()
         send(["type": "stop"])
         activity.end()
@@ -571,6 +640,7 @@ final class Store {
         if case .callCountdown = alarm { return }
         if case .calling = alarm { return }
         leadNotified = false
+        breakOver = false
         withAnimation(S.spring) { alarm = .breakNow(since: .now) }
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
@@ -595,14 +665,21 @@ final class Store {
     func takeBreak() {
         cancelTimers()
         withAnimation(S.spring) { alarm = nil; leadNotified = false }
+        breakOver = false
         send(["type": "break"])
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 
-    func backToWork() { withAnimation(S.spring) { wentBack = true }; send(["type": "resume"]) }
+    func backToWork() {
+        withAnimation(S.spring) { wentBack = true }
+        breakOver = false
+        send(["type": "resume"])
+        syncLight()
+    }
 
     /// A break you start yourself, any time; "Back to it" ends it whenever you like.
     func takeOwnBreak() {
+        breakOver = false
         send(["type": "break", "from": "self"])
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
@@ -610,6 +687,8 @@ final class Store {
 
     private func onCleared() {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        breakOver = true
+        lightSentAt = .now
         Task { await source.light(.cleared) }
         // learn this person's recovery time constant from the break just finished (seeded by the recorded breaks)
         if bandLive, let fit = RecoveryFit.fit(model.breakHR, priorTau: recovery?.tau ?? 3), model.breakHR.count >= 2 {
@@ -670,10 +749,11 @@ final class Store {
     }
 
     @MainActor
-    func callForHelp() async {
+    func callForHelp(reason: String = "No response to a heat alert") async {
         guard onboarded || shot != nil else { return }   // never interrupt onboarding / pairing
+        cancelTimers()
         withAnimation(S.spring) { alarm = .calling(message: "", placed: false) }
-        var body: [String: Any] = ["reason": "No response to a heat alert", "contact_name": contact, "buddy": crewLead,
+        var body: [String: Any] = ["reason": reason, "contact_name": contact, "buddy": crewLead,
                                    "location": "Austin, TX"]
         if let c = model.coreNow { body["core_est"] = c }
         if let h = model.hrNow { body["hr"] = h }
@@ -682,6 +762,17 @@ final class Store {
         } else {
             alarm = .calling(message: "No network. Call \(contact) yourself.", placed: false)
         }
+    }
+
+    /// Back to the welcome screen, for showing setup from the start. `forgetBand` unpairs, so pairing is real too.
+    func restartSetup(forgetBand: Bool) {
+        if onShift { endShift() }
+        cancelTimers()
+        withAnimation(S.spring) { alarm = nil; summary = nil }
+        contact = "Mom"; crewLead = "Ani"
+        if forgetBand { pairSource.forget() }
+        tab = .today
+        withAnimation(S.spring) { onboarded = false }
     }
 
     func endCall() { cancelTimers(); withAnimation(S.spring) { alarm = nil } }

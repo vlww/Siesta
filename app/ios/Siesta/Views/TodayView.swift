@@ -17,7 +17,6 @@ struct TodayView: View {
                     hero(t).enter()
                     if t.score != nil { chips(t).enter(0.05).id("why") }
                     heat(t).enter(0.1).id("heat")
-                    if !t.blocks.isEmpty { plan(t).enter(0.12).id("plan") }
                     acclim(t).enter(0.14).id("acclim")
                     if let s = t.score { risk(t, s).enter(0.16).id("risk").padding(.bottom, 20) }
                 } else {
@@ -119,29 +118,6 @@ struct TodayView: View {
         return "No danger window today"
     }
 
-    // MARK: plan
-    private func plan(_ t: Today) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                SectionTitle("Your plan")
-                Spacer()
-                let rest = t.blocks.filter { $0.kind == "reset" || $0.kind == "cooldown" }.reduce(0) { $0 + $1.end - $1.start }
-                Text("\(rest)").font(S.num(28)).foregroundStyle(S.shade)
-                Caption("min rest")
-            }
-            PlanTimeline(blocks: t.blocks, nowMinute: minuteNow)
-            HStack(spacing: 14) {
-                key(PlanTimeline.zoneColor(t.plan?.zone ?? "Caution"), "Active")
-                key(S.shade, "\(t.blocks.filter { $0.kind == "reset" }.count) resets", h: 7)
-                if t.blocks.contains(where: { $0.kind == "cooldown" }) {
-                    key(S.shade, "\(t.blocks.filter { $0.kind == "cooldown" }.count) cool-downs")
-                }
-            }
-        }
-    }
-    private func key(_ c: Color, _ t: String, h: CGFloat = 12) -> some View {
-        HStack(spacing: 6) { Rectangle().fill(c).frame(width: 12, height: h); Caption(t) }
-    }
     private var minuteNow: Int {
         let c = Calendar.current.dateComponents([.hour, .minute], from: .now); return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }

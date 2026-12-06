@@ -11,7 +11,7 @@ import { Thermometer } from "./Thermometer";
 import { Stripes } from "./Stripes";
 import { Ring } from "./Ring";
 import { HeatShift, zoneColor } from "./HeatShift";
-import { Ladder, Pill } from "./Card";
+import { Ladder, Pill, SendBreak } from "./Card";
 
 /** Slide-over with everything for one wearer. Esc or the scrim closes it. */
 export function Detail({ c, shift, nb, today, onClose, onSendBreak }: {
@@ -31,7 +31,7 @@ export function Detail({ c, shift, nb, today, onClose, onSendBreak }: {
           <Pill status={c.status} cleared={c.cleared} />
           {liveOn && shift!.shift_state === "alert" && <Ladder step={shift!.escalation ?? null} lead={shift!.break_from === "lead"} />}
           <span className="spacer" />
-          {liveOn && (shift!.shift_state === "working" || isCleared(shift)) && <button className="send big" onClick={onSendBreak}>Send break</button>}
+          <SendBreak live={c.live} shift={shift} onSend={onSendBreak} big />
           {liveOn && shift!.shift_state === "alert" && shift!.break_from === "lead" && <span className="sent">Break sent</span>}
           <button className="close" onClick={onClose} aria-label="Close">Esc</button>
         </header>

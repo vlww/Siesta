@@ -136,6 +136,12 @@ final class SensorBioBandSource: BandSource {
 
     func stopRecording() { sensorBio.finishCurrentRecording() }
 
+    func forget() {
+        if let id = sensorBio.pairedDevice?.macAddress { sensorBio.removeDeviceFromPairedDevices(id) }
+        status.paired = false; status.connected = false; status.step = .idle; status.light = .off
+        emit()
+    }
+
     func light(_ l: BandLight) async {
         status.light = l; emit()
         do {
@@ -145,11 +151,17 @@ final class SensorBioBandSource: BandSource {
             case .paired:
                 try await sensorBio.userLED(blue: true, for: 3)
                 try await sensorBio.hapticMotor(intensity: Self.buzzIntensity, for: Self.buzzSeconds)
-            case .soon: try await sensorBio.userLED(red: true, green: true, for: 120)   // amber = red + green
+            // solid states run 90 s; the app re-sends them every minute while they hold
+            case .starting: try await sensorBio.userLED(blue: true, for: 3)
+            case .working: try await sensorBio.userLED(green: true, for: 90)
+            case .elevated: try await sensorBio.userLED(red: true, green: true, for: 90)      // yellow = red + green
             case .breakNow:
                 try await sensorBio.userLED(red: true, blink: true, for: 60)
                 try await sensorBio.hapticMotor(pulse: true, intensity: Self.buzzIntensity, for: 2)
-            case .cleared: try await sensorBio.userLED(green: true, for: 10)
+            case .onBreak: try await sensorBio.userLED(blue: true, for: 90)
+            case .cleared:
+                try await sensorBio.userLED(red: true, blue: true, for: 90)                     // purple = red + blue
+                try await sensorBio.hapticMotor(intensity: Self.buzzIntensity, for: Self.buzzSeconds)
             }
             BandLog.say("light \(l.rawValue) ok")
         } catch {
