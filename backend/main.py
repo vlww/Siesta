@@ -8,6 +8,7 @@ import time
 import httpx
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -28,6 +29,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s
 log = logging.getLogger("siesta")
 app = FastAPI(title="Siesta", version="0.2")
 app.add_middleware(AccessKey)
+# the hosted console (Vercel) calls this server from its own origin; added last = outermost, so 401s carry CORS too
+app.add_middleware(CORSMiddleware, allow_origin_regex=r"https://siesta-sensorbio[a-z0-9-]*\.vercel\.app",
+                   allow_methods=["*"], allow_headers=["*"])
 
 
 @app.get("/healthz")

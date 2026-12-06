@@ -9,6 +9,7 @@ import { SkeletonCard, WearerCard } from "./ui/Card";
 import { Detail } from "./ui/Detail";
 import { HeatShift } from "./ui/HeatShift";
 import { useSize } from "./ui/useSize";
+import { api } from "./server";
 import { PLACES, heatQuery, setSettings, useSettings, type Settings } from "./settings";
 
 type Tab = "crew" | "readiness";
@@ -85,7 +86,7 @@ function TopBar({ heat, today, counts: n, online, st }: {
   const order: Status[] = ["alert", "break", "near", "ok", "off"];
   return (
     <header className="top">
-      <img src={st.theme === "light" ? "/brand/siesta_wordmark_crimson.svg" : "/brand/siesta_wordmark_white.svg"} alt="Siesta" className="wordmark" />
+      <img src={api(st.theme === "light" ? "/brand/siesta_wordmark_crimson.svg" : "/brand/siesta_wordmark_white.svg")} alt="Siesta" className="wordmark" />
       {hi != null && (
         <div className="heat">
           <span className="heat-now" style={{ color: heatColor(hi) }}>{Math.round(hi)}°</span>

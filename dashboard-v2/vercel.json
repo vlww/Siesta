@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm ci",
+  "buildCommand": "tsc --noEmit && vite build --mode vercel",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/presenter", "destination": "/presenter.html" },
+    { "source": "/presenter/(.*)", "destination": "/presenter.html" }
+  ]
+}

@@ -2,6 +2,7 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { useShift, useTick, useNextBreak, useHealth } from "../live";
+import { api } from "../server";
 import { Stripes } from "../ui/Stripes";
 import { useSize } from "../ui/useSize";
 import "../styles.css";
@@ -14,7 +15,7 @@ function Controls() {
   const nb = useNextBreak(s, live.recvAt);
   const h = useHealth();
   const [heatSrc, setHeatSrc] = useState<string>("…");
-  useEffect(() => { fetch("/api/today").then((r) => r.json()).then((t) => setHeatSrc(`${t.heat?.source ?? "?"} · ${t.heat?.label ?? ""}`)).catch(() => {}); }, []);
+  useEffect(() => { fetch(api("/api/today")).then((r) => r.json()).then((t) => setHeatSrc(`${t.heat?.source ?? "?"} · ${t.heat?.label ?? ""}`)).catch(() => {}); }, []);
   const led = s?.led ?? { color: "off", blink: false };
   const ledColor: Record<string, string> = { blue: "#6f9fd8", amber: "#f2b45a", yellow: "#f2d45a", red: "#e0401c", green: "#7cc47f", purple: "#b48ad8", off: "#33201b" };
   const btn = (label: string, m: object, cls = "") => (
@@ -65,7 +66,7 @@ type Row = [number, string, number, number, number, number, string];
 function Compare() {
   const [rides, setRides] = useState<Record<string, Row[]> | null>(null);
   const [ref, size] = useSize<HTMLDivElement>();
-  useEffect(() => { fetch("/api/rides").then((r) => r.json()).then(setRides).catch(() => {}); }, []);
+  useEffect(() => { fetch(api("/api/rides")).then((r) => r.json()).then(setRides).catch(() => {}); }, []);
   const bands = [
     { key: "S1b", label: "T-shirt" },
     { key: "S2", label: "Two hoodies" },
@@ -73,7 +74,7 @@ function Compare() {
   ];
   const cols = rides ? Math.max(...bands.map((b) => rides[b.key]?.length ?? 0)) : 40;
   const [cmp, setCmp] = useState<{ fixed_rest_min: number; siesta_rest_min: number } | null>(null);
-  useEffect(() => { fetch("/api/compare").then((r) => r.json()).then(setCmp).catch(() => {}); }, []);
+  useEffect(() => { fetch(api("/api/compare")).then((r) => r.json()).then(setCmp).catch(() => {}); }, []);
   return (
     <div className="compare" ref={ref}>
       <h1 className="cmp-title">Same rider. Same bike. Three outfits.</h1>
