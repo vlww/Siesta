@@ -1,0 +1,532 @@
+1
+00:00:00,300 --> 00:00:02,740
+Every year, an estimated 9,000
+
+2
+00:00:02,740 --> 00:00:04,330
+Americans die from heat.
+
+3
+00:00:04,720 --> 00:00:06,080
+Construction workers and athletes are
+
+4
+00:00:06,080 --> 00:00:07,230
+especially affected,
+
+5
+00:00:07,460 --> 00:00:08,780
+with heat stroke being one of the top
+
+6
+00:00:08,780 --> 00:00:11,330
+three causes of death in high school sports.
+
+7
+00:00:11,760 --> 00:00:12,590
+And in Texas,
+
+8
+00:00:12,920 --> 00:00:14,630
+not only is it extremely hot,
+
+9
+00:00:14,700 --> 00:00:16,590
+but after House Bill 2127,
+
+10
+00:00:17,080 --> 00:00:18,680
+cities like Austin can't require water
+
+11
+00:00:18,680 --> 00:00:20,410
+breaks for construction workers anymore.
+
+12
+00:00:21,288 --> 00:00:23,508
+We analyzed two weeks of real Sensor Bio
+
+13
+00:00:23,508 --> 00:00:25,258
+data from 15 people.
+
+14
+00:00:25,688 --> 00:00:26,758
+In those two weeks,
+
+15
+00:00:26,808 --> 00:00:28,568
+more than half had at least one morning
+
+16
+00:00:28,568 --> 00:00:29,988
+when working in the heat would have
+
+17
+00:00:29,988 --> 00:00:30,798
+been dangerous,
+
+18
+00:00:31,068 --> 00:00:32,318
+and nothing would have told them.
+
+19
+00:00:33,160 --> 00:00:34,610
+So we built Siesta.
+
+20
+00:00:35,120 --> 00:00:36,780
+A weather app tells you how hot it is,
+
+21
+00:00:36,780 --> 00:00:38,500
+but Siesta uses your biometric data
+
+22
+00:00:38,500 --> 00:00:39,980
+to tell you how much heat your body
+
+23
+00:00:39,980 --> 00:00:41,050
+can take today.
+
+24
+00:00:41,520 --> 00:00:43,220
+Workers and athletes wear the band and
+
+25
+00:00:43,220 --> 00:00:44,450
+use the mobile app.
+
+26
+00:00:44,700 --> 00:00:46,380
+There's also a live dashboard for crew
+
+27
+00:00:46,380 --> 00:00:48,630
+leads and coaches to monitor the whole team.
+
+28
+00:00:49,612 --> 00:00:51,552
+Pairing the wearable uses the Sensor Bio
+
+29
+00:00:51,552 --> 00:00:53,162
+SDK over Bluetooth,
+
+30
+00:00:53,552 --> 00:00:54,992
+and you can see the band light up blue
+
+31
+00:00:54,992 --> 00:00:56,442
+to confirm it's connected.
+
+32
+00:00:56,932 --> 00:00:57,682
+Every morning,
+
+33
+00:00:57,732 --> 00:00:59,202
+you get a heat readiness score.
+
+34
+00:00:59,672 --> 00:01:01,462
+Using the Sensor Bio API,
+
+35
+00:01:01,832 --> 00:01:03,462
+Siesta pulls last night's sleep,
+
+36
+00:01:03,592 --> 00:01:04,662
+resting heart rate,
+
+37
+00:01:04,712 --> 00:01:05,882
+heart rate variability,
+
+38
+00:01:06,112 --> 00:01:07,052
+and breathing rate,
+
+39
+00:01:07,052 --> 00:01:09,302
+and compares them with your own normal values.
+
+40
+00:01:09,692 --> 00:01:11,472
+Then it factors in today's hourly heat
+
+41
+00:01:11,472 --> 00:01:13,422
+index from the National Weather Service.
+
+42
+00:01:13,692 --> 00:01:15,372
+Almost half of workplace heat deaths
+
+43
+00:01:15,372 --> 00:01:16,712
+happen on someone's first day,
+
+44
+00:01:16,712 --> 00:01:18,802
+before the body is acclimatized.
+
+45
+00:01:19,132 --> 00:01:20,772
+Siesta also tracks how long you've been
+
+46
+00:01:20,772 --> 00:01:21,732
+working in the heat,
+
+47
+00:01:21,732 --> 00:01:23,112
+which sets it apart from heat rules
+
+48
+00:01:23,112 --> 00:01:24,422
+that only look at temperature.
+
+49
+00:01:25,417 --> 00:01:27,067
+When you start a live session,
+
+50
+00:01:27,117 --> 00:01:28,677
+Siesta records your heart rate and other
+
+51
+00:01:28,677 --> 00:01:29,987
+metrics every second.
+
+52
+00:01:30,477 --> 00:01:31,277
+From this data,
+
+53
+00:01:31,277 --> 00:01:32,697
+it estimates your core body temperature
+
+54
+00:01:32,697 --> 00:01:34,747
+using the US Army's heat strain model,
+
+55
+00:01:34,797 --> 00:01:36,027
+no thermometer needed.
+
+56
+00:01:36,617 --> 00:01:37,957
+It predicts when you'll cross the danger
+
+57
+00:01:37,957 --> 00:01:40,197
+threshold and schedules your next break
+
+58
+00:01:40,197 --> 00:01:42,107
+about five minutes before you get there.
+
+59
+00:01:42,904 --> 00:01:44,284
+You shouldn't have to check your phone
+
+60
+00:01:44,284 --> 00:01:45,774
+in the middle of a task.
+
+61
+00:01:46,084 --> 00:01:47,984
+So Siesta turns the band itself into
+
+62
+00:01:47,984 --> 00:01:49,574
+a traffic light on your wrist.
+
+63
+00:01:50,570 --> 00:01:53,950
+Siesta uses the Sensor Bio SDK to change
+
+64
+00:01:53,950 --> 00:01:56,000
+the wearable's color and buzz
+
+65
+00:01:56,270 --> 00:01:58,170
+Green is the default state and it means
+
+66
+00:01:58,170 --> 00:01:59,630
+your session is going as planned
+
+67
+00:01:59,630 --> 00:02:02,010
+Yellow means strain or heart rate is
+
+68
+00:02:02,010 --> 00:02:04,290
+increasing as you can see after doing
+
+69
+00:02:04,290 --> 00:02:05,390
+a bunch of jumping jacks
+
+70
+00:02:05,390 --> 00:02:08,170
+My band is now yellow if the light turns
+
+71
+00:02:08,170 --> 00:02:09,710
+red and your band buzzes.
+
+72
+00:02:09,710 --> 00:02:11,520
+That's your signal to take a break now
+
+73
+00:02:11,970 --> 00:02:13,590
+Siesta does this automatically when
+
+74
+00:02:13,590 --> 00:02:15,210
+it detects you're at risk of heatstroke
+
+75
+00:02:15,210 --> 00:02:17,050
+But a crew lead can also send it from
+
+76
+00:02:17,050 --> 00:02:18,910
+the dashboard when you're on break
+
+77
+00:02:18,910 --> 00:02:21,450
+The light is blue and finally when the
+
+78
+00:02:21,450 --> 00:02:22,970
+band buzzes and the light turns purple
+
+79
+00:02:22,970 --> 00:02:24,670
+you've recovered and you're cleared
+
+80
+00:02:24,670 --> 00:02:25,540
+to go back
+
+81
+00:02:26,419 --> 00:02:28,379
+In the app, you can also review every
+
+82
+00:02:28,379 --> 00:02:29,329
+past session.
+
+83
+00:02:29,659 --> 00:02:30,619
+And for the worst case,
+
+84
+00:02:30,619 --> 00:02:32,449
+you can also add an emergency contact.
+
+85
+00:02:32,979 --> 00:02:34,089
+If you feel unwell,
+
+86
+00:02:34,099 --> 00:02:35,519
+you can instantly message your emergency
+
+87
+00:02:35,519 --> 00:02:36,349
+contact,
+
+88
+00:02:36,499 --> 00:02:38,699
+and Siesta uses the Twilio API to text
+
+89
+00:02:38,699 --> 00:02:39,729
+them your heart rate,
+
+90
+00:02:39,899 --> 00:02:41,089
+estimated core temperature,
+
+91
+00:02:41,119 --> 00:02:41,869
+and location.
+
+92
+00:02:42,539 --> 00:02:44,419
+This also happens automatically if Siesta
+
+93
+00:02:44,419 --> 00:02:46,729
+detects a hard fall and you don't respond.
+
+94
+00:02:47,729 --> 00:02:48,979
+On the dashboard,
+
+95
+00:02:49,209 --> 00:02:50,469
+crew leads can see everyone's status
+
+96
+00:02:50,469 --> 00:02:51,659
+on one screen.
+
+97
+00:02:52,149 --> 00:02:53,609
+Each card shows a teammate's heart rate
+
+98
+00:02:53,609 --> 00:02:54,269
+today from the
+
+99
+00:02:54,269 --> 00:02:55,499
+Sensor Bio API,
+
+100
+00:02:55,809 --> 00:02:57,349
+while the live wearer streams from the
+
+101
+00:02:57,349 --> 00:02:58,719
+SDK every second.
+
+102
+00:02:59,189 --> 00:03:00,449
+They can see each person's readiness
+
+103
+00:03:00,449 --> 00:03:01,579
+history as well,
+
+104
+00:03:01,729 --> 00:03:03,369
+which is helpful for assigning tasks
+
+105
+00:03:03,369 --> 00:03:04,179
+to workers.
+
+106
+00:03:05,191 --> 00:03:06,481
+Now you might be thinking,
+
+107
+00:03:06,671 --> 00:03:08,191
+does just taking a break actually help
+
+108
+00:03:08,191 --> 00:03:09,001
+that much?
+
+109
+00:03:09,291 --> 00:03:10,891
+Well we collected our own primary data
+
+110
+00:03:10,891 --> 00:03:12,041
+to test this out.
+
+111
+00:03:12,511 --> 00:03:13,971
+I went to the gym and rode an exercise
+
+112
+00:03:13,971 --> 00:03:15,341
+bike for 30 minutes,
+
+113
+00:03:15,391 --> 00:03:16,581
+three separate times.
+
+114
+00:03:16,831 --> 00:03:17,861
+Once in a T-shirt,
+
+115
+00:03:17,911 --> 00:03:19,431
+then twice in two hoodies to simulate
+
+116
+00:03:19,431 --> 00:03:20,701
+working in hot weather.
+
+117
+00:03:21,191 --> 00:03:22,111
+With no breaks,
+
+118
+00:03:22,111 --> 00:03:24,161
+I crossed two heat safety thresholds.
+
+119
+00:03:24,691 --> 00:03:27,021
+Siesta's alert would have fired at minute 22,
+
+120
+00:03:27,351 --> 00:03:29,141
+five minutes before I crossed that limit.
+
+121
+00:03:29,491 --> 00:03:31,451
+With a three minute break every 10 minutes,
+
+122
+00:03:31,451 --> 00:03:32,971
+I stayed under the danger threshold
+
+123
+00:03:32,971 --> 00:03:34,141
+that whole time.
+
+124
+00:03:34,992 --> 00:03:37,242
+That's where the name Siesta comes from.
+
+125
+00:03:37,392 --> 00:03:39,282
+A siesta is a short rest or nap,
+
+126
+00:03:39,492 --> 00:03:41,012
+and even a small break can make all
+
+127
+00:03:41,012 --> 00:03:43,202
+the difference in saving someone's life.
+
+128
+00:03:43,452 --> 00:03:44,972
+Heatstroke is preventable if you catch
+
+129
+00:03:44,972 --> 00:03:45,642
+it early,
+
+130
+00:03:45,912 --> 00:03:47,632
+and Sensor Bio combined with Siesta
+
+131
+00:03:47,632 --> 00:03:48,902
+does just that.
+
+132
+00:03:49,212 --> 00:03:49,902
+Siesta.
+
+133
+00:03:50,212 --> 00:03:52,242
+A short break at the right time.
+
