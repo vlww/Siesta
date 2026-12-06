@@ -1,0 +1,19 @@
+# Upload only what the container needs (no .env, no raw sensor data, no app or screenshots).
+/*
+!/backend
+!/models
+!/brand
+!/dashboard
+!/dashboard-v2
+!/data
+!/requirements.txt
+!/Dockerfile
+/data/raw_data
+/dashboard-v2/node_modules
+/dashboard-v2/src
+/dashboard-v2/scripts
+**/__pycache__
+**/.pytest_cache
+.env
+/dashboard/node_modules
+**/tests

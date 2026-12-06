@@ -1,5 +1,11 @@
 import Foundation
 
+/// Band diagnostics: to the device log and, over the live socket, to the server log (no band in reach of Xcode needed).
+enum BandLog {
+    static var sink: ((String) -> Void)?
+    static func say(_ s: String) { NSLog("siesta band: \(s)"); sink?(s) }
+}
+
 /// One reading from the wrist. `bbiMs` = one beat-to-beat interval (draws the pulse ribbon).
 struct BandReading {
     var epochSec: Double

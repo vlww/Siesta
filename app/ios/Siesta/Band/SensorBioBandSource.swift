@@ -16,6 +16,7 @@ final class SensorBioBandSource: BandSource {
     private var bag = Set<AnyCancellable>()
     private var streams = Set<AnyCancellable>()
     private var recording: Task<Void, Never>?
+    private var hrCount = 0
 
     /// Device commands: the SDK doesn't document intensity or duration ranges, so start small (see STATUS.md).
     static let buzzIntensity = 40
@@ -59,7 +60,9 @@ final class SensorBioBandSource: BandSource {
             self?.onSeries?(pts.map { HRPoint(t: Self.seconds($0.timestamp), hr: Double($0.value)) })
         }.store(in: &bag)
         // live streams: hr for the newest second, plus hrv, breathing and SpO2 for the chips
+        sensorBio.$recordingState.receive(on: main).sink { st in BandLog.say("recordingState \(st)") }.store(in: &bag)
         sensorBio.hr.receive(on: main).sink { [weak self] ts, bpm in
+            if let self { self.hrCount += 1; if self.hrCount <= 3 || self.hrCount % 30 == 0 { BandLog.say("hr #\(self.hrCount): \(bpm) bpm (ts \(ts))") } }
             guard bpm > 0 else { return }
             self?.onReading?(BandReading(epochSec: Self.seconds(Int64(ts)), hr: Double(bpm)))
         }.store(in: &streams)
@@ -121,11 +124,12 @@ final class SensorBioBandSource: BandSource {
     func endPairing() { sensorBio.endPairing(); if status.step != .paired { status.step = .idle }; emit() }
 
     func startRecording() {
+        BandLog.say("startRecording: connected=\(sensorBio.connected) worn=\(String(describing: sensorBio.worn)) state=\(sensorBio.recordingState)")
         recording?.cancel()
         status.recording = true; emit()
         recording = Task { @MainActor [weak self] in
-            do { try await sensorBio.recordActivity(activityName: "Siesta session", minDuration: 60) }
-            catch { NSLog("siesta band: recordActivity ended: \(error)") }
+            do { try await sensorBio.recordActivity(activityName: "Siesta session", minDuration: 60); BandLog.say("recordActivity finished") }
+            catch { BandLog.say("recordActivity ended: \(error)") }
             self?.status.recording = false; self?.emit()
         }
     }
@@ -147,9 +151,9 @@ final class SensorBioBandSource: BandSource {
                 try await sensorBio.hapticMotor(pulse: true, intensity: Self.buzzIntensity, for: 2)
             case .cleared: try await sensorBio.userLED(green: true, for: 10)
             }
-            NSLog("siesta band: light \(l.rawValue) ok")
+            BandLog.say("light \(l.rawValue) ok")
         } catch {
-            NSLog("siesta band: light \(l.rawValue) failed: \(error)")
+            BandLog.say("light \(l.rawValue) failed: \(error)")
         }
     }
 }

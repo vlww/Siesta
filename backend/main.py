@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend import crew as crewmod
+from backend.access import AccessKey
 from backend.biometrics import bio
 from backend.config import DATA, DEFAULT_LAT, DEFAULT_LON, ROOT, SENSORBIO_BASE, env
 from backend.heat import day_hours, heat_source, nws_heat, preview_july
@@ -24,6 +25,12 @@ from backend.live import hub, live_source
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 log = logging.getLogger("siesta")
 app = FastAPI(title="Siesta", version="0.2")
+app.add_middleware(AccessKey)
+
+
+@app.get("/healthz")
+async def healthz():
+    return {"ok": True}
 
 
 def employer_floor() -> B.Floor:

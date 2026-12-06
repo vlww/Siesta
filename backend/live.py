@@ -591,6 +591,8 @@ class Hub:
             self.cancel_replay()
             self.reset("replay" if source == "replay" else "band", msg.get("ride"))
             await self.broadcast_state()
+        elif cmd == "log":
+            log.info("phone: %s", str(msg.get("msg", ""))[:400])
         elif cmd == "profile":
             if isinstance(msg.get("age"), (int, float)) and 10 < msg["age"] < 100:
                 self.s.age = int(msg["age"])

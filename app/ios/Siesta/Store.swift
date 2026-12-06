@@ -139,6 +139,7 @@ final class Store {
         }
         band = source.status
         pairStatus = pairSource.status
+        BandLog.sink = { [weak self] m in self?.send(["type": "log", "msg": m]) }
         sdk?.restore()
         UserDefaults(suiteName: "group.vl.Siesta")?.set(server, forKey: "server")
     }
@@ -290,7 +291,7 @@ final class Store {
         reconnect?.cancel()
         guard let base = URL(string: server), var c = URLComponents(url: base, resolvingAgainstBaseURL: false) else { return }
         c.scheme = c.scheme == "https" ? "wss" : "ws"
-        c.path = "/ws/live"
+        c.path = (c.path.hasSuffix("/") ? String(c.path.dropLast()) : c.path) + "/ws/live"   // keeps an access-key prefix (/k/…)
         c.queryItems = [URLQueryItem(name: "role", value: "phone"), URLQueryItem(name: "source", value: "band")]
         guard let url = c.url else { return }
         let task = URLSession.shared.webSocketTask(with: url)
@@ -487,6 +488,7 @@ final class Store {
         secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil
         send(["type": "profile", "age": age])
         send(["type": "start"])
+        BandLog.say("start session: source=\(useBackup ? "backup" : "band") sdk=\(sdk != nil) paired=\(pairStatus.paired)")
         source.startRecording()
         withAnimation(S.spring) { tab = .shift }
     }
@@ -649,7 +651,7 @@ final class Store {
             }
             return true
         } catch {
-            NSLog("siesta band: sign-in failed: \(error)")
+            BandLog.say("sign-in failed: \(error)")
             pairStatus.step = .failed(.signIn)
             return false
         }
