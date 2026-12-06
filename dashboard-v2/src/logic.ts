@@ -14,6 +14,27 @@ export type Card = {
   bio: BioWearer | null;
 };
 
+/** Per-second heart rate for drawing: a 5-point median drops single-reading glitches, then the line may climb or
+ *  fall at most 4 bpm a second (faster than a real heart changes), so a late batch of readings ramps up to its
+ *  level instead of drawing a vertical spike. Points are [shift minute, bpm]; display only, alerts use minutes. */
+export function smoothHR(pts: [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const w = pts.slice(Math.max(0, i - 2), i + 3).map((p) => p[1]).sort((a, b) => a - b);
+    let v = w[Math.floor(w.length / 2)];
+    if (out.length) {
+      const prev = out[out.length - 1];
+      const dt = (pts[i][0] - prev[0]) * 60;
+      if (dt < 20) {   // across a real gap the line breaks anyway
+        const lim = 4 * Math.max(1, dt);
+        v = Math.min(prev[1] + lim, Math.max(prev[1] - lim, v));
+      }
+    }
+    out.push([pts[i][0], v]);
+  }
+  return out;
+}
+
 export const lastRest = (s: Shift | null) => !!s && s.stripes.length > 0 && s.stripes[s.stripes.length - 1].rest;
 export const isCleared = (s: Shift | null) => !!s && s.shift_state === "cleared" && lastRest(s);
 

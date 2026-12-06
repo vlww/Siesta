@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { Card as CardT } from "../logic";
+import { smoothHR } from "../logic";
 import { isCleared, lastBreakHR, recoveryFit, restBands, last14, planFor, shortDate } from "../logic";
 import type { Night, Shift, Signals, Today } from "../types";
 import { C, STATUS, clock, coreColor, readinessColor, readinessText, readinessWord, strainColor } from "../theme";
@@ -66,7 +67,7 @@ function LiveDetail({ shift: s, nb }: { shift: Shift; nb: number | null }) {
   const w = size.w;
   const cleared = isCleared(s);
   const live = !!s.secs && s.secs.length > s.path.length;
-  const pts: [number, number][] = live ? s.secs! : s.path.map((p) => [p[0], p[2]]);
+  const pts: [number, number][] = live ? smoothHR(s.secs!) : s.path.map((p) => [p[0], p[2]]);
   const now = Math.max(s.minute ?? 0, pts.length ? pts[pts.length - 1][0] : 0);   // per-second line runs ahead of the minute
   // heart rate now: the last 10 s of the band's per-second readings (the minute value lags up to a minute)
   const recent = live ? pts.slice(-10) : [];
@@ -138,14 +139,11 @@ function LiveDetail({ shift: s, nb }: { shift: Shift; nb: number | null }) {
 }
 
 function BandChip({ shift }: { shift: Shift }) {
+  // only when something is wrong with the band; a normal band needs no chip
   const b = shift.band;
   if (b.connected === false) return <span className="chip warn">No band</span>;
-  return (
-    <span className={`chip ${b.worn === false ? "warn" : ""}`}>
-      <span className="lbl">Band</span>{b.battery != null && <b>{b.battery}%</b>}
-      <span className="lbl">{b.worn === false ? "Off wrist" : "Worn"}</span>
-    </span>
-  );
+  if (b.worn === false) return <span className="chip warn">Off wrist</span>;
+  return null;
 }
 
 /** Every break of the session: a 3-min reset or a 10-min cool-down, why, and how it ended. */
