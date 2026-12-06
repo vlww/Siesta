@@ -64,8 +64,11 @@ struct ShiftView: View {
             return AnyView(StateBanner(icon: "antenna.radiowaves.left.and.right", title: "No reading for \(max(2, age)) min",
                                        text: "Reconnecting to your band.", tint: S.orange))
         }
+        if store.local != nil && store.onShift {
+            return AnyView(StateBanner(icon: "wifi.slash", title: "Offline session", text: "Alerts run on this phone.", tint: S.muted))
+        }
         if !store.online && store.onShift {
-            return AnyView(StateBanner(icon: "wifi.slash", title: "No network", text: "Alerts still run here.", tint: S.muted))
+            return AnyView(StateBanner(icon: "wifi.slash", title: "No network", text: "Reconnecting to the server.", tint: S.muted))
         }
         if let b = store.lowBattery {
             return AnyView(StateBanner(icon: "battery.25", title: "Band battery \(b)%", text: "Charge it on your break.", tint: S.amber))
@@ -128,7 +131,12 @@ struct ShiftView: View {
                 .frame(width: 220, height: 220)
                 .frame(maxWidth: .infinity)
             }
-            PrimaryButton(title: "Start session") { store.startShift() }
+            if store.starting {
+                Caption("Reading your first minute")
+                QuietButton(title: "Cancel", color: S.muted) { store.endShift() }
+            } else {
+                PrimaryButton(title: "Start session") { store.startShift() }
+            }
             if let last = store.allShifts.first {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {

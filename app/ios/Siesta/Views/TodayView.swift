@@ -10,6 +10,9 @@ struct TodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 header
+                if !store.online, store.today != nil, let at = store.todayAt {
+                    Caption("Offline. Updated \(at.formatted(date: .omitted, time: .shortened))")
+                }
                 if let t = store.today {
                     hero(t).enter()
                     if t.score != nil { chips(t).enter(0.05).id("why") }
