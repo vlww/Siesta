@@ -488,7 +488,7 @@ final class Store {
         secs = []; bandSeries = []; shiftStartEpoch = nil; summary = nil
         send(["type": "profile", "age": age])
         send(["type": "start"])
-        BandLog.say("start session: source=\(useBackup ? "backup" : "band") sdk=\(sdk != nil) paired=\(pairStatus.paired)")
+        BandLog.say("start session: source=\(useBackup ? "backup" : "band") realBand=\(sdk != nil) paired=\(pairStatus.paired)")
         source.startRecording()
         withAnimation(S.spring) { tab = .shift }
     }
