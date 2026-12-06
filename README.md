@@ -1,6 +1,6 @@
 ![Siesta: heat-stroke prevention tailored to your body's acclimatization](https://siesta-sensorbio.vercel.app/devpost/00-siesta.gif)
 
-A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, helping prevent heat stroke.
+A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, preventing heat stroke.
 
 > **Crew dashboard:** https://siesta-sensorbio.vercel.app
 
@@ -457,8 +457,4 @@ cd app/ios && xcodebuild test -project Siesta.xcodeproj -scheme Siesta -destinat
 
 ## Privacy
 
-Wearer data never goes in the repo (`data/` is gitignored). Other wearers are shown by first name only with their consent, or as "Wearer N". Emails, birthdays, height and weight from the API are never shown or stored. API keys live only in the server's `.env` or the host's secret store.
-
-## AI disclosure
-
-Built with help from Claude Code (Anthropic).
+Wearer data never goes in the repo (`data/` is gitignored). Other wearers are shown by first name only, or as "Wearer N". Emails, birthdays, height and weight from the API are never shown or stored.
