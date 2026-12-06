@@ -1,3 +1,4 @@
+import { sleepDur } from "./ui/Sleep";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { setLiveName, useBio, useCrew, useHeat, useNextBreak, useShift, useTick, useToday } from "./live";
 import type { Toast } from "./live";
@@ -158,8 +159,8 @@ function CrewGrid({ list, shift, nb, heatNow, onOpen, onSendBreak }: {
 
 /* ---------- Readiness tab ---------- */
 
-const SIGS: { k: "asleep" | "rhr" | "hrv" | "rr"; label: string; fmt: (v: number) => string }[] = [
-  { k: "asleep", label: "Sleep", fmt: (v) => `${Math.floor(v / 60)}h${String(Math.round(v % 60)).padStart(2, "0")}` },
+const SIGS: { k: "asleep" | "rhr" | "hrv" | "rr"; label: string; fmt: (v: number) => React.ReactNode }[] = [
+  { k: "asleep", label: "Sleep", fmt: sleepDur },
   { k: "rhr", label: "Resting HR", fmt: (v) => `${Math.round(v)}` },
   { k: "hrv", label: "HRV", fmt: (v) => `${Math.round(v)} ms` },
   { k: "rr", label: "Breathing", fmt: (v) => v.toFixed(1) },
