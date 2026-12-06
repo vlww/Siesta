@@ -45,7 +45,7 @@ enum S {
     static func heat(_ hi: Double) -> Color {
         hi >= 125 ? crimson : hi >= 103 ? ember : hi >= 90 ? orange : amber
     }
-    static func word(_ score: Int) -> String { score >= 75 ? "Ready" : score >= 55 ? "Take it easy" : "Not today" }
+    static func word(_ score: Int) -> String { score >= 75 ? "Ready" : score >= 55 ? "Take it easy" : "Low readiness" }
 
     static func ramp(_ v: Double, _ stops: [(Double, UInt32)]) -> Color {
         guard let f = stops.first, let l = stops.last else { return bone }

@@ -104,7 +104,7 @@ for n, stops in ramps.items():
 ts.append(f"export const HEAT_BANDS: [number, string][] = {[[v, colors[c]] for v, c in heat]};".replace("'", '"'))
 ts.append(f"export const HEAT_BASE = \"{colors['amber']}\";")
 ts.append(f"export const WORDS: [number, string][] = {[[v, w] for v, w in word]};".replace("'", '"'))
-ts.append(f"export const WORD_LOW = \"{word_low[1] if word_low else 'Not today'}\";")
+ts.append(f"export const WORD_LOW = \"{word_low[1] if word_low else 'Low readiness'}\";")
 ts.append(f"export const SPRING_MS = {dur_ms};")
 ts.append(f"export const CONSOLE_SCALE = {k};")
 (OUT / "tokens.ts").write_text("\n".join(ts) + "\n")
