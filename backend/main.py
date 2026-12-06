@@ -7,6 +7,7 @@ import time
 from html import escape
 
 import httpx
+from urllib.parse import urlencode
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -356,9 +357,13 @@ async def api_emergency(e: Emergency):
     to = e164(e.contact_phone) or env("EMERGENCY_CONTACT_NUMBER")
     if sid and token and frm and to:
         twiml = f'<Response><Say voice="alice">{escape(msg)}</Say><Pause length="1"/><Say>{escape(msg)}</Say></Response>'
+        api = f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json"
         async with httpx.AsyncClient(timeout=20) as c:
-            r = await c.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json",
-                             auth=(sid, token), data={"To": to, "From": frm, "Twiml": twiml})
+            r = await c.post(api, auth=(sid, token), data={"To": to, "From": frm, "Twiml": twiml})
+            if r.status_code == 400 and "trial" in r.text.lower():
+                # trial accounts refuse inline TwiML: point the call at Twilio's echo twimlet, which serves the same TwiML
+                url = "https://twimlets.com/echo?" + urlencode({"Twiml": twiml})
+                r = await c.post(api, auth=(sid, token), data={"To": to, "From": frm, "Url": url, "Method": "GET"})
         ok = r.status_code in (200, 201)
         body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         log.info("emergency call via Twilio: HTTP %s %s", r.status_code, "" if ok else body.get("message", ""))
