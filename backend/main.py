@@ -331,20 +331,18 @@ def e164(raw: str | None) -> str | None:
 
 
 def emergency_message(e: Emergency, name: str = "Your contact") -> str:
-    """The text the emergency contact gets: who, what happened, and the latest numbers (core temp is an estimate)."""
+    """The text the emergency contact gets: who, what happened, and the latest numbers."""
     r = (e.reason or "").lower()
-    what = ("may have collapsed during work" if "collapse" in r
-            else "asked for help during work" if "asked" in r
-            else "has not responded to a heat break alert")
-    parts = [f"Siesta heat alert: {name} {what}."]
+    what = ("may have collapsed during work." if "collapse" in r
+            else "asked for help during work, they may be showing signs of fatigue." if "asked" in r
+            else "has not responded to a heat break alert, they may be showing signs of fatigue.")
+    parts = [f"Siesta heat alert: {name} {what}"]
     if e.hr:
         parts.append(f"Heart rate {int(e.hr)}.")
     if e.core_est:
-        parts.append(f"Core temp about {e.core_est:.1f} C (est.).")
+        parts.append(f"Core temp about {e.core_est:.1f} C.")   # "about": it is an estimate (the app labels it so)
     if e.location:
         parts.append(f"Location: {e.location}.")
-    if e.buddy:
-        parts.append(f"Their coach or lead is {e.buddy}.")
     return " ".join(parts)
 
 
