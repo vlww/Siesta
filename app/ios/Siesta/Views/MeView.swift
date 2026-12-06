@@ -3,8 +3,7 @@ import SwiftUI
 struct MeView: View {
     @Environment(Store.self) private var store
     @State private var pairing = false
-    private enum Restart { case keep, forget }
-    @State private var restart: Restart?
+    @State private var restart = false
 
     var body: some View {
         @Bindable var store = store
@@ -64,18 +63,13 @@ struct MeView: View {
                 .background(S.surface)
 
                 section("Start over") {
-                    Button { restart = .keep } label: {
-                        Text("Show setup again").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
-                    }
-                    Rule()
-                    Button { restart = .forget } label: {
+                    Button { restart = true } label: {
                         Text("Unpair band and show setup").font(S.strong).foregroundStyle(S.bone).padding(.vertical, 12)
                     }
                 }
-                .confirmationDialog("Back to the welcome screen?", isPresented: Binding(get: { restart != nil }, set: { if !$0 { restart = nil } }),
-                                    titleVisibility: .visible) {
-                    Button("Start over") { if let r = restart { store.restartSetup(forgetBand: r == .forget) }; restart = nil }
-                    Button("Cancel", role: .cancel) { restart = nil }
+                .confirmationDialog("Back to the welcome screen?", isPresented: $restart, titleVisibility: .visible) {
+                    Button("Start over") { store.restartSetup(forgetBand: true) }
+                    Button("Cancel", role: .cancel) {}
                 }
 
                 section("Connection") {
