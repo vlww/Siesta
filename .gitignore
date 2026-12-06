@@ -17,3 +17,8 @@ node_modules/
 app/ios/build/
 app/ios/**/xcuserdata/
 app/ios/build/
+# video render scratch (regenerated on every render)
+video/build/final/chunks/
+video/build/final/full_audio.wav
+video/build/final/pass4.log
+video/output/music_preview.wav
