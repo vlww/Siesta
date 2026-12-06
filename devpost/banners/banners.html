@@ -221,6 +221,35 @@ const BANNERS = {
     header(2, "Inspiration", "Texas leads the US in construction heat deaths.", t);
   }},
 
+  // ------------------------------------------------------------ 02b stats counting up
+  "02b-by-the-numbers": { h: 560, frames: 120, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 560);
+    flame(96, 92, 44, t, C.ember, 11);
+    text("By the numbers", 128, 90, C.ember, 34, 600, "Instrument Sans");
+    const stats = [
+      [9000, v => v.toLocaleString("en-US"), ["US deaths a year", "linked to heat"], "≈5× the official count", C.amber],
+      [36, v => v + "%", ["of job heat deaths", "are in construction"], "7% of the workforce", C.orange],
+      [70, v => v + "%", ["of worker heat deaths:", "first week on the job"], "Almost half on day one", C.ember],
+      [1.91, v => v.toFixed(2) + "×", ["heat-death risk for", "Mexico-born workers"], "In construction, 1992–2016", C.cream],
+      [58, v => String(v), ["high school football", "players lost since 1992"], "Exertional heat stroke", C.amber],
+    ];
+    const colW = 296, x0 = 80;
+    ctx.globalAlpha = fadeOut(t, .9, .985);
+    stats.forEach(([n, fmt, lines, note, col], i) => {
+      const x = x0 + i * colW;
+      const p = ease((t - i * .05) / .4);
+      const v = n >= 100 ? Math.round(n * p / 10) * 10 : n % 1 ? n * p : Math.round(n * p);
+      ctx.fillStyle = C.rule; ctx.fillRect(x, 150, colW - 36, 4);
+      ctx.fillStyle = col; ctx.fillRect(x, 150, (colW - 36) * p, 4);
+      text(fmt(v), x - 4, 290, col, 104, 800, "Baloo 2");
+      label(lines[0], x, 350, C.bone, 27);
+      label(lines[1], x, 386, C.bone, 27);
+      label(note, x, 438, C.muted, 22);
+    });
+    label("Sources: NPR / Boston University 2026 · Dong et al. 2019 · OSHA · CPWR · Korey Stringer Institute", 80, 518, C.muted, 20);
+    ctx.globalAlpha = 1;
+  }},
+
   // ------------------------------------------------------------ 03 wrist traffic light
   "03-what-it-does": { h: 400, frames: 100, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);

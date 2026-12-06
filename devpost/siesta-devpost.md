@@ -1,17 +1,18 @@
 ![Siesta: heat-stroke prevention tailored to your body's acclimatization](https://siesta-sensorbio.vercel.app/devpost/00-siesta.gif)
 
-**A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, and tells you to take a break *before* heat stroke starts.**
+A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, helping prevent heat stroke.
 
-> **Crew dashboard:** https://siesta-sensorbio.vercel.app · **Experiment slide:** https://siesta-sensorbio.vercel.app/presenter/compare
+> **Crew dashboard:** https://siesta-sensorbio.vercel.app
+
 > **Code:** https://github.com/vlww/Siesta
 
 ---
 
 ![Project Overview](https://siesta-sensorbio.vercel.app/devpost/01-project-overview.gif)
 
-A *siesta* is a short rest. Siesta is built on one idea: **a short break, at the right time, can be the difference between a normal workday and heat stroke.**
+A *siesta* is a short rest. Siesta is built on one idea: a short break, at the right time, can be the difference between a normal workday and heat stroke. These proactive breaks have the potential to **save lives**.
 
-Today, heat safety mostly means checking the weather forecast and following a fixed work/rest table that's the same for everyone. That table doesn't know who slept four hours, who's coming down with something, or who's on their first day in the heat. Those are the people most likely to die.
+Today, heat safety mostly means checking the weather forecast and following a fixed work/rest table that's the same for everyone. That table doesn't know who slept four hours, who's coming down with an illness, or who's on their first day in the heat. Those are the people most likely to die.
 
 Siesta combines three things into one live signal:
 
@@ -19,9 +20,9 @@ Siesta combines three things into one live signal:
 |---|---|---|
 | 🌙 **Overnight readiness** | Sleep, resting heart rate, HRV and breathing rate, compared with *your own* normal | A bad night or an oncoming illness lowers heat tolerance |
 | ☀️ **Today's heat** | Live National Weather Service hourly forecast, turned into a heat index | How hard the environment is pushing |
-| ❤️ **Your body, live** | Per-second heart rate from the Sensor Bio band, turned into an estimated core temperature and a strain score | What's actually happening to you right now |
+| ❤️ **Live biometric data** | Per-second heart rate from the Sensor Bio band, turned into an estimated core temperature and a strain score | What's actually happening to you right now |
 
-When the estimated core temperature is on track to cross the safety limit, **the band on your wrist turns red and buzzes**, about 5 minutes before you get there. No phone or reading needed, and it works in any language.
+When the estimated core temperature is on track to cross the safety limit, **the band on your wrist turns red and buzzes**, about 5 minutes before you get there. No phone or reading needed, which allows workers or athletes to easily understand their status without getting unnecessarily distracted from their task.
 
 Siesta has three parts:
 - **An iPhone app** (native SwiftUI) that pairs with the band, runs the live session and drives the band's light.
@@ -50,6 +51,8 @@ Before the hackathon, Sensor Bio gave about 15 participants a Kairos band to wea
 
 **And the breaks are no longer required.** Austin (2010) and Dallas (2015) required a 10-minute water break every four hours for construction workers. Dallas passed its rule after 25-year-old Roendy Granillo died of heat on a job site. In 2023, Texas passed **HB 2127**, which stops cities from enforcing rules like these. On **Nov 20, 2026**, two weeks before this hackathon, the Texas Supreme Court declined to hear the cities' challenge. Employers can still give breaks, but cities like Austin can't require them anymore, and no state or federal law guarantees one.
 
+![By the numbers: 9,000 US deaths a year linked to heat; 36% of job heat deaths are in construction; 70% of worker heat deaths happen in the first week; 1.91× heat-death risk for Mexico-born construction workers; 58 high school football players lost to heat stroke since 1992](https://siesta-sensorbio.vercel.app/devpost/02b-by-the-numbers.gif)
+
 So we asked: if nobody is going to require the break, **can the body ask for it itself?**
 
 ---
@@ -72,7 +75,7 @@ Workers won't check a phone mid-task, and a voice alert won't be heard over a ja
 | 🟡 Yellow | Heart rate elevated, strain rising |
 | 🔴 Red, blinking + buzz | **Break now** |
 | 🔵 Blue | On break |
-| 🟣 Purple | Cleared to go back |
+| 🟣 Purple + buzz | Cleared to go back |
 
 A crew lead can press **Send break** on the dashboard and the worker's band flashes red three times and buzzes.
 
@@ -165,46 +168,52 @@ Sensor Bio band ──BLE (SDK 4.3.1)──▶ iPhone app ──WebSocket──�
 
 ### The science
 
-**1. Heat readiness.** For each signal, *z* is how far tonight is from your own median (leave-one-out, at least 3 nights), in units of a night-to-night spread pooled across all wearers:
+In the formulas below, **T** is core body temperature (°C) and **H** is heart rate (bpm).
+
+**1. Heat readiness.** Each of the four overnight signals is compared with your own median night (leave-one-out, at least 3 nights) and turned into a z-score: how many typical night-to-night swings it is from your normal, with the swing size pooled across all wearers. Only changes in the bad direction count:
+
+- **r** = how far resting heart rate rose
+- **h** = how far HRV dropped
+- **b** = how far breathing rate rose
+- **s** = how far sleep time dropped
+- **q** = 1 if you slept under 6 hours, otherwise 0
 
 $$
-R = \mathrm{clamp}_{[20,\,100]}\Big(95 \;-\; 8\,z_{\mathrm{RHR}}^{+} \;-\; 8\,z_{\mathrm{HRV}}^{-} \;-\; 8\,z_{\mathrm{BR}}^{+} \;-\; 8\,z_{\mathrm{sleep}}^{-} \;-\; 10\cdot\mathbb{1}[\,\mathrm{sleep} < 6\,\mathrm{h}\,]\Big)
+R = \min\big(100,\ \max(20,\ 95 - 8\,(r + h + b + s) - 10\,q)\big)
 $$
 
-where $z^{+}$ counts only rises and $z^{-}$ only drops. Readiness then shifts the heat index *(a prototype rule, labelled as one)*:
+Readiness then shifts the heat index *(a prototype rule, labelled as one)*:
 
 $$
 \mathrm{HI}_{\mathrm{feels}} = \mathrm{HI} + 0.3\,^{\circ}\mathrm{F} \times \max(0,\; 75 - R)
 $$
 
-**2. Core temperature from heart rate (the US Army ECTemp model).** You can't measure core temperature without swallowing a thermometer pill. The US Army Research Institute of Environmental Medicine (Buller et al., 2013) showed it can be *estimated* from heart rate alone with a Kalman filter. Core temperature is the hidden state; heart rate is the observation:
+**2. Core temperature from heart rate (the US Army ECTemp model).** You can't measure core temperature without swallowing a thermometer pill. The US Army Research Institute of Environmental Medicine (Buller et al., 2013) showed it can be *estimated* from heart rate alone with a Kalman filter. Core temperature is the hidden state, drifting slowly from minute to minute; heart rate is the measurement, linked to core temperature by a fitted curve:
 
 $$
-\mathrm{CT}_t = \mathrm{CT}_{t-1} + w_t, \qquad w_t \sim \mathcal{N}(0,\ \gamma^2), \quad \gamma = 0.022
-$$
-
-$$
-\mathrm{HR}_t = -4.5714\,\mathrm{CT}_t^2 + 384.4286\,\mathrm{CT}_t - 7887.1 + v_t, \qquad v_t \sim \mathcal{N}(0,\ 18.88^2)
-$$
-
-Each minute, starting at $\mathrm{CT}_0 = 37.1\,^{\circ}\mathrm{C}$:
-
-$$
-\hat v^{-} = v_{t-1} + \gamma^2, \qquad c = -9.1428\,\widehat{\mathrm{CT}}_{t-1} + 384.4286
+T_t = T_{t-1} + w_t, \qquad w_t \sim \mathcal{N}(0,\ \gamma^2), \qquad \gamma = 0.022
 $$
 
 $$
-k = \frac{\hat v^{-}\,c}{c^2\,\hat v^{-} + \sigma^2}, \qquad
-\widehat{\mathrm{CT}}_t = \widehat{\mathrm{CT}}_{t-1} + k\,\big(\mathrm{HR}_t - \mathrm{HR}(\widehat{\mathrm{CT}}_{t-1})\big), \qquad
-v_t = (1 - k\,c)\,\hat v^{-}
+H_t = -4.5714\,T_t^2 + 384.4286\,T_t - 7887.1 + v_t, \qquad v_t \sim \mathcal{N}(0,\ \sigma^2), \qquad \sigma = 18.88
 $$
 
-The published accuracy is about **0.3 °C RMSE**, so Siesta always labels it **"core temp, est."** The server also projects it 10 minutes ahead along the 3-minute heart-rate trend, with a 95% band of $\widehat{\mathrm{CT}} \pm 1.96\sqrt{v}$: the forecast cone in the app.
-
-**3. Physiological Strain Index** (Moran et al., 1998), on a 0–10 scale with $\mathrm{HR_{rest}} = 68$:
+Each minute, starting from 37.1 °C, the filter predicts and then corrects itself with the new heart rate. P is how uncertain the estimate is, c is the slope of the curve and k is how much to trust the new reading:
 
 $$
-\mathrm{PSI} = 5\,\frac{\mathrm{CT}_t - \mathrm{CT}_0}{39.5 - \mathrm{CT}_0} + 5\,\frac{\mathrm{HR}_t - \mathrm{HR_{rest}}}{180 - \mathrm{HR_{rest}}}
+P^- = P_{t-1} + \gamma^2, \qquad c = -9.1428\,\hat T_{t-1} + 384.4286
+$$
+
+$$
+k = \frac{c\,P^-}{c^2 P^- + \sigma^2}, \qquad \hat T_t = \hat T_{t-1} + k\,\big(H_t - (-4.5714\,\hat T_{t-1}^2 + 384.4286\,\hat T_{t-1} - 7887.1)\big), \qquad P_t = (1 - k\,c)\,P^-
+$$
+
+The published accuracy is about **0.3 °C RMSE**, so Siesta always labels it **"core temp, est."** The server also projects it 10 minutes ahead along the 3-minute heart-rate trend, with a 95% band of the estimate ± 1.96 × √P: the forecast cone in the app.
+
+**3. Physiological Strain Index** (Moran et al., 1998), on a 0–10 scale, where T₀ is the starting core temperature and H₀ = 68 bpm is resting heart rate:
+
+$$
+\mathrm{PSI} = 5\,\frac{T_t - T_0}{39.5 - T_0} + 5\,\frac{H_t - H_0}{180 - H_0}
 $$
 
 **4. Break rules.** A break is due when **any** of these is true:
@@ -218,13 +227,13 @@ $$
 
 The first rule is the important one: **it's a prediction, not a reaction.** Siesta uses 38.0 °C for everyone, the more conservative limit, rather than 38.5 °C for acclimatized workers.
 
-**5. Personal recovery speed.** Siesta fits each real break to
+**5. Personal recovery speed.** Siesta fits each real break to this curve, where H₀ is resting heart rate:
 
 $$
-\mathrm{HR}(t) = \mathrm{HR_{rest}} + A\,e^{-t/\tau}
+H(t) = H_0 + A\,e^{-t/\tau}
 $$
 
-and shows $\tau$ on the Me screen ("Your recovery: 2.7 min").
+and shows the time constant τ on the Me screen ("Your recovery: 2.7 min").
 
 ### The stack
 
@@ -329,13 +338,6 @@ Because it runs on a consumer band and a phone, with the light doing the talking
 Cities can't require the break anymore. **Siesta lets the body ask for it.**
 
 ---
-
-### Honesty notes
-
-- Core temperature is **estimated** from heart rate (ECTemp, ~0.3 °C error), never measured.
-- The readiness-to-heat shift and the break lengths are **prototype rules**, not validated clinical rules.
-- The gym rides simulate heat stress in an air-conditioned gym: **one rider, three sessions**, not field data from workers.
-- Fall detection runs on the **phone**; the band doesn't detect falls or fainting. The emergency alert is a **text message**, not a call.
 
 ### References
 
