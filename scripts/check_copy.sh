@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails if a forbidden word (PRODUCT_SPEC.md section 2, plus sample/preview/SDK/July/cycling) appears in the built console, the console
+# Fails if a forbidden word (docs/planning/PRODUCT_SPEC.md section 2, plus sample/preview/SDK/July/cycling) appears in the built console, the console
 # source, or the phone app's user-facing strings. /presenter is the only exclusion.
 set -u
 cd "$(dirname "$0")/.."

@@ -192,7 +192,7 @@ cd dashboard-v2 && npm run build && node scripts/shots_v3.mjs && node scripts/pr
 
 ---
 
-## v3 (SPEC_V3.md): the phone app is the hero
+## v3 (docs/planning/SPEC_V3.md): the phone app is the hero
 
 Shots: `screenshots/v3/` (phone = iPhone 14 simulator, iOS 18.6; console = 1920×1080). Each was viewed and
 critiqued against the §5 checklist, fixed, and re-shot (three shoots: see "Critique log").
@@ -287,7 +287,7 @@ scripts/check_copy.sh
 
 ---
 
-## v2 (PRODUCT_SPEC.md): product front ends
+## v2 (docs/planning/PRODUCT_SPEC.md): product front ends
 PRODUCT_SPEC.md overrides CLAUDE.md where they conflict. The backend, models and tests were kept and extended.
 New front ends: **`dashboard-v2/`** (crew console, Vite + React + TypeScript + d3-scale/d3-shape) and
 **`app/ios/`** (SwiftUI iPhone app for the iPhone 14). The v1 dashboard is still at `/v1`; the v1 Android app in
