@@ -286,7 +286,7 @@ struct CallHelpButton: View {
         Button { asking = true } label: {
             HStack(spacing: 8) {
                 Image(systemName: "phone.fill")
-                Text("Call \(store.contact)").font(S.strong)
+                Text("Call emergency contact").font(S.strong)
             }
             .foregroundStyle(S.ember).padding(.vertical, 12)
         }

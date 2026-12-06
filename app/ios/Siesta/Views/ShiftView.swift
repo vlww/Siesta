@@ -17,10 +17,11 @@ struct ShiftView: View {
                     }
                     PrimaryButton(title: "End session", bg: S.surface, fg: S.bone) { store.endShift() }
                         .id("actions")
+                    CallHelpButton().frame(maxWidth: .infinity)
                     if let level = store.heatLevel { HeatCheck(level: level).enter(0.08).id("heat") }
                     vitals
                     live.opacity(dimmed ? 0.45 : 1).animation(S.spring, value: dimmed)
-                    CallHelpButton().frame(maxWidth: .infinity).padding(.bottom, 24)
+                        .padding(.bottom, 24)
                 } else {
                     idle.enter()
                 }
