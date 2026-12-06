@@ -75,16 +75,17 @@ enum BandLight: String, Equatable {
     case working        // green: working, strain fine
     case elevated       // yellow: strain moderate or more, or a break is close
     case breakNow       // red, blinking + buzz
+    case flash          // red, three flashes + buzz: a break sent by the lead
     case onBreak        // blue: resting
     case cleared        // purple: break over, cleared to go back
 
     var color: String {
         switch self {
         case .off: "off"; case .pairing, .paired, .starting, .onBreak: "blue"; case .working: "green"
-        case .elevated: "yellow"; case .breakNow: "red"; case .cleared: "purple"
+        case .elevated: "yellow"; case .breakNow, .flash: "red"; case .cleared: "purple"
         }
     }
-    var blinks: Bool { self == .pairing || self == .breakNow }
+    var blinks: Bool { self == .pairing || self == .breakNow || self == .flash }
 }
 
 struct BandStatus: Equatable {

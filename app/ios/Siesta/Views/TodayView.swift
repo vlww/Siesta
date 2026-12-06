@@ -54,7 +54,7 @@ struct TodayView: View {
         VStack(spacing: 14) {
             if let s = t.score {
                 ReadinessDial(score: s, size: 210)
-                Text(t.sick ? "Sick day" : S.word(s)).font(S.num(34, relativeTo: .title)).foregroundStyle(S.readinessText(Double(s)))
+                Text(t.sick ? "Take it easy" : S.word(s)).font(S.num(34, relativeTo: .title)).foregroundStyle(S.readinessText(Double(s)))
                 if !headline(t, s).isEmpty {
                     Text(headline(t, s)).font(S.body).foregroundStyle(S.muted).multilineTextAlignment(.center)
                 }
@@ -69,7 +69,7 @@ struct TodayView: View {
     }
 
     private func headline(_ t: Today, _ s: Int) -> String {
-        if t.sick { return "Sick day: take it easy" }
+        if t.sick { return "Low readiness: go light today" }
         if t.plan?.light_duty_only == true { return "Easy pace, in the shade" }
         let n = t.blocks.filter { $0.kind == "reset" || $0.kind == "cooldown" }.count
         return n > 0 ? "About \(n) breaks today" : ""
