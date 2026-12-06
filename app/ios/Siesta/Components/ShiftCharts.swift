@@ -232,7 +232,8 @@ struct TimeChart: View, Animatable {
         var p = Path()
         for (i, q) in vis.enumerated() {
             let pt = CGPoint(x: xs(q.t), y: ys(q.v))
-            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+            // no data for over 20 s (phone asleep, band out of range): leave a gap instead of a slanted bridge
+            if i == 0 || q.t - vis[i - 1].t > 1.0 / 3 { p.move(to: pt) } else { p.addLine(to: pt) }
         }
         g.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         if let last = vis.last {

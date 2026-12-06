@@ -46,7 +46,7 @@ struct RootView: View {
                 GeometryReader { g in S.bg.frame(height: g.safeAreaInsets.top).ignoresSafeArea(edges: .top) }
                     .allowsHitTesting(false)
             }
-            if store.onboarded && (store.isBreak || store.justCleared) && store.alarm == nil {
+            if store.onboarded && store.showBreak && store.alarm == nil {
                 BreakView().transition(.move(edge: .bottom)).zIndex(1)
             }
             if let a = store.alarm {
@@ -54,7 +54,7 @@ struct RootView: View {
             }
         }
         .animation(S.spring, value: store.alarm)
-        .animation(S.spring, value: store.isBreak || store.justCleared)
+        .animation(S.spring, value: store.showBreak)
         .animation(S.spring, value: store.onboarded)
         .fullScreenCover(isPresented: $store.pairingDemo) { PairView(done: { store.pairingDemo = false }).environment(store) }
         .task {

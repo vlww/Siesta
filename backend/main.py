@@ -313,11 +313,28 @@ class Emergency(BaseModel):
     hr: float | None = None
     location: str | None = None
     contact_name: str | None = None
+    contact_phone: str | None = None   # typed in the app (Me > Their phone); else EMERGENCY_CONTACT_NUMBER
     buddy: str | None = None
 
 
+def e164(raw: str | None) -> str | None:
+    """A US number as +1XXXXXXXXXX, or an already international +number; None if it doesn't look like one."""
+    if not raw:
+        return None
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if raw.strip().startswith("+") and 8 <= len(digits) <= 15:
+        return "+" + digits
+    if len(digits) == 10:
+        return "+1" + digits
+    if len(digits) == 11 and digits.startswith("1"):
+        return "+" + digits
+    return None
+
+
 def emergency_message(e: Emergency) -> str:
-    what = ("may have collapsed during work." if "collapse" in (e.reason or "").lower()
+    r = (e.reason or "").lower()
+    what = ("may have collapsed during work." if "collapse" in r
+            else "asked for help during work." if "asked" in r
             else "has not responded to a heat break alert.")
     parts = ["This is Siesta, a heat safety app.", f"Your contact {what}"]
     if e.core_est:
@@ -335,16 +352,20 @@ def emergency_message(e: Emergency) -> str:
 async def api_emergency(e: Emergency):
     msg = emergency_message(e)
     sid, token = env("TWILIO_ACCOUNT_SID"), env("TWILIO_AUTH_TOKEN")
-    frm, to = env("TWILIO_FROM_NUMBER"), env("EMERGENCY_CONTACT_NUMBER")
+    frm = env("TWILIO_FROM_NUMBER")
+    to = e164(e.contact_phone) or env("EMERGENCY_CONTACT_NUMBER")
     if sid and token and frm and to:
         twiml = f'<Response><Say voice="alice">{escape(msg)}</Say><Pause length="1"/><Say>{escape(msg)}</Say></Response>'
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.post(f"https://api.twilio.com/2010-04-01/Accounts/{sid}/Calls.json",
                              auth=(sid, token), data={"To": to, "From": frm, "Twiml": twiml})
         ok = r.status_code in (200, 201)
-        log.info("emergency call via Twilio: HTTP %s", r.status_code)
-        out = {"status": "calling" if ok else "failed", "simulated": False, "message": msg,
-               "call_sid": r.json().get("sid") if ok else None}
+        body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        log.info("emergency call via Twilio: HTTP %s %s", r.status_code, "" if ok else body.get("message", ""))
+        # a failed call says why (a trial account can only call verified numbers), so it can be fixed on the spot
+        out = {"status": "calling" if ok else "failed", "simulated": False,
+               "message": msg if ok else f"Call failed: {body.get('message', r.status_code)}",
+               "call_sid": body.get("sid") if ok else None}
     else:
         log.info("SIMULATED CALL to emergency contact: %s", msg)
         out = {"status": "simulated", "simulated": True, "message": msg}

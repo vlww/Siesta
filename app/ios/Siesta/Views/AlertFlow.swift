@@ -133,9 +133,13 @@ struct CallingView: View {
     let placed: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Caption(placed ? "Automated call placed" : message.isEmpty ? "Dialing" : "Not a real call", color: S.muted)
+            let failed = message.hasPrefix("Call failed") || message.hasPrefix("No network")
+            Caption(placed ? "Automated call placed" : failed ? "Call not placed" : message.isEmpty ? "Dialing" : "Not a real call",
+                    color: failed ? S.orange : S.muted)
             Text("Calling \(store.contact)").font(S.num(46, relativeTo: .largeTitle)).foregroundStyle(S.bone)
-            if !message.isEmpty {
+            if failed {
+                Text(message).font(S.body).foregroundStyle(S.orange).fixedSize(horizontal: false, vertical: true)
+            } else if !message.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Caption("What \(store.contact) hears")
                     Text("“\(message)”").font(S.body).foregroundStyle(S.bone).fixedSize(horizontal: false, vertical: true)
