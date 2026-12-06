@@ -17,3 +17,12 @@ node_modules/
 app/ios/build/
 app/ios/**/xcuserdata/
 app/ios/build/
+
+# video media (never committed)
+video/clips/
+video/audio/
+video/build/
+video/output/
+video/remotion/node_modules/
+video/remotion/public/
+video/remotion/out/
