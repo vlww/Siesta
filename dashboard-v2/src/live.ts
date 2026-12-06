@@ -58,7 +58,7 @@ export function useShift() {
           else if (ev.event === "cleared") push(`${who}: cleared`, "rest");
           else if (ev.event === "collapse" || ev.event === "checkin") push(`${who}: possible fall`, "alert");
           else if (ev.event === "ok") push(`${who}: OK`, "rest");
-          else if (ev.event === "emergency") push("Calling the emergency contact", "alert");
+          else if (ev.event === "emergency") push("Texting the emergency contact", "alert");
         }
       };
     };

@@ -816,7 +816,7 @@ final class Store {
         if let c = model.coreNow { body["core_est"] = c }
         if let h = model.hrNow { body["hr"] = h }
         if let r: EmergencyResult = try? await post("/api/emergency", body) {
-            alarm = .calling(message: r.message, placed: !r.simulated)
+            alarm = .calling(message: r.message, placed: r.status == "sent")
         } else {
             alarm = .calling(message: "No network. Call \(contact) yourself.", placed: false)
         }

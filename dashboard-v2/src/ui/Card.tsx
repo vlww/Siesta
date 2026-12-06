@@ -137,7 +137,7 @@ export function WearerCard({ c, shift, nb, heatNow, onOpen, onSendBreak }: {
 /** Unanswered alert: Break now → lead notified → calling the contact. */
 export function Ladder({ step, lead }: { step: string | null; lead?: boolean }) {
   const at = step === "calling" ? 2 : step === "lead" ? 1 : 0;
-  const steps = [lead ? "Break sent" : "Break now", "Lead notified", "Calling"];
+  const steps = [lead ? "Break sent" : "Break now", "Lead notified", "Texting"];
   return (
     <div className="ladder">
       {steps.map((t, i) => <span key={t} className={i < at ? "done" : i === at ? "on" : ""}>{t}</span>)}
