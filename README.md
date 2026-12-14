@@ -1,14 +1,18 @@
-![Siesta: heat-stroke prevention tailored to your body's acclimatization](https://siesta-sensorbio.vercel.app/devpost/00-siesta.gif)
+---
 
-A weather app tells you how hot it is. Siesta tells you how much heat *your* body can handle, preventing heat stroke.
+![Siesta: heat-stroke prevention tailored to your body's acclimatization](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/00-siesta.gif)
+
+A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, helping prevent heat stroke.
 
 > **Crew dashboard:** https://siesta-sensorbio.vercel.app
 
 > **Code:** https://github.com/vlww/Siesta
 
+> **Demo video:** https://www.youtube.com/watch?v=Lz-9EEUIBKw
+
 ---
 
-![Project Overview](https://siesta-sensorbio.vercel.app/devpost/01-project-overview.gif)
+![Project Overview](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/01-project-overview.gif)
 
 A *siesta* is a short rest. Siesta is built on one idea: a short break, at the right time, can be the difference between a normal workday and heat stroke. These proactive breaks have the potential to **save lives**.
 
@@ -31,9 +35,41 @@ Siesta has three parts:
 
 ![Siesta on iPhone](https://siesta-sensorbio.vercel.app/devpost/screens/app-tour.jpg)
 
+### The demo in four scenes
+
+1. **The situation.** A construction worker is in his first week on an Austin construction crew in July. He slept under 6 hours last night.
+2. **The risk or uncertainty.** The heat index says "Danger," but the crew's work/rest table treats the construction worker the same as a 20-year veteran. He can't feel that his core temperature is climbing, and nobody requires a break.
+3. **The working solution.** In the morning, Siesta gives the worker a **"Take it easy"** readiness score and explains why ("Sleep 40% below your normal"). It then treats the day as hotter *for him*. During work, the band is green, then yellow, then **red and buzzing** about 5 minutes before his estimated core temperature reaches 38.0 °C. His crew lead sees the same alert on the dashboard.
+4. **The outcome.** The construction worker takes a cool-down break. The band turns blue, then **purple** once his heart rate has recovered and his core temperature has stopped rising. If he hadn't responded, the alert would have escalated to his crew lead and then to his emergency contact.
+
+
 ---
 
-![Inspiration](https://siesta-sensorbio.vercel.app/devpost/02-inspiration.gif)
+![Execution](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/02-execution.gif)
+
+## Execution: the working core feature
+
+**The core feature in one sentence:** a worker's band turns red and buzzes about 5 minutes *before* their estimated core temperature reaches the 38.0 °C safety limit.
+
+**What the demo shows working, live, with a real Sensor Bio band:**
+
+| Step | What you see | What's actually running |
+|---|---|---|
+| 1. Morning readiness | A score from 20–100 with a reason ("Sleep 3 h 31 min, 40% below your normal") | Real overnight data from the Sensor Bio API, compared with each person's own normal |
+| 2. Live session | Heart rate updating every second on the phone and the strain map | `recordActivity` streaming from the band over Bluetooth to the server |
+| 3. The prediction | Estimated core temperature with a 10-minute forecast cone | The US Army ECTemp Kalman filter, recalculated every minute |
+| 4. **The alert** | **The band glows red and buzzes**; the dashboard shows **Break now** | Server break rules → WebSocket → phone → `userLED` + `hapticMotor` |
+| 5. Recovery | Blue during the break, then purple + buzz when it's safe to go back | Heart rate under 110 bpm and core temperature no longer rising |
+| 6. Crew lead | **Send break** on the laptop makes a worker's band flash red | Dashboard → server → phone → band |
+| 7. Escalation | "Lead notified," then a countdown and an emergency text | Twilio, with an iMessage fallback (labeled "Not a real text" in demo mode) |
+
+**How we know it works:** the minute-22 alert from our recorded heat ride is a **regression test in both Python and Swift**, so the phone and the server must agree on exactly when a break is due. The phone also runs the same models on its own when the network drops.
+
+**Try it without a band:** replay mode plays our recorded heat ride through the live pipeline so you can watch the alert fire at minute 22. The commands are under **How to try it** below.
+
+---
+
+![Inspiration](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/03-inspiration.gif)
 
 **We're in Austin, and heat is the deadliest weather in Texas.**
 
@@ -49,15 +85,15 @@ Before the hackathon, Sensor Bio gave about 15 participants a Kairos band to wea
 
 **The first days are the most dangerous.** According to OSHA, **almost half of heat-related worker deaths happen on a worker's first day** on the job, and **over 70% happen in the first week**, before the body has acclimatized. It takes 1–2 weeks to adapt: you sweat more efficiently, lose less salt, and your heart rate and body temperature rise more slowly.
 
-**And the breaks are no longer required.** Austin (2010) and Dallas (2015) required a 10-minute water break every four hours for construction workers. Dallas passed its rule after 25-year-old Roendy Granillo died of heat on a job site. In 2023, Texas passed **HB 2127**, which stops cities from enforcing rules like these. On **Nov 20, 2026**, two weeks before this hackathon, the Texas Supreme Court declined to hear the cities' challenge. Employers can still give breaks, but cities like Austin can't require them anymore, and no state or federal law guarantees one.
+**And the breaks are no longer required.** Austin (2010) and Dallas (2015) required a 10-minute water break every four hours for construction workers. Dallas passed its rule after 25-year-old Roendy Granillo died of heat on a job site. In 2023, Texas passed **HB 2127**, which stops cities from enforcing rules like these. On **Nov 20, 2026**, two weeks before we built Siesta, the Texas Supreme Court declined to hear the cities' challenge. Employers can still give breaks, but cities like Austin can't require them anymore, and no state or federal law guarantees one.
 
-![By the numbers: 9,000 US deaths a year linked to heat; 36% of job heat deaths are in construction; 70% of worker heat deaths happen in the first week; 1.91× heat-death risk for Mexico-born construction workers; 58 high school football players lost to heat stroke since 1992](https://siesta-sensorbio.vercel.app/devpost/02b-by-the-numbers.gif)
+![By the numbers: 9,000 US deaths a year linked to heat; 36% of job heat deaths are in construction; 70% of worker heat deaths happen in the first week; 1.91× heat-death risk for Mexico-born construction workers; 58 high school football players lost to heat stroke since 1992](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/03b-by-the-numbers.gif)
 
 So we asked: if nobody is going to require the break, **can the body ask for it itself?**
 
 ---
 
-![What It Does](https://siesta-sensorbio.vercel.app/devpost/03-what-it-does.gif)
+![What It Does](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/04-what-it-does.gif)
 
 ### 1. Every morning: a heat readiness score
 
@@ -93,6 +129,18 @@ The home screen always shows **"Next break in X min"**, a countdown to when you'
 
 ![Safety features](https://siesta-sensorbio.vercel.app/devpost/screens/app-safety.jpg)
 
+### What happens when Siesta is wrong, offline or unavailable
+
+| If… | What Siesta does |
+|---|---|
+| **The network drops** | The phone keeps running the full session on its own, using a Swift port of the same models that is tested against the server's numbers. Alerts are queued, never dropped. On reconnect, it tries all its known server addresses at once and uses the first one that answers. |
+| **Bluetooth drops** | `recordingHRSeries` fills in the missed heart-rate data from the band's memory, so no minute is lost from the estimate. |
+| **The dashboard loses connection** | It's cached in localStorage, so the crew lead still sees the last known state. |
+| **SMS isn't available** | Emergency texts fall back from Twilio to iMessage. |
+| **Siesta warns when it didn't need to** | The cost is a short break. A reset ends as soon as heart rate drops under 110 bpm, usually in about 2 minutes in our test. |
+| **Siesta misses a rising temperature** | Several independent rules act as backstops. A break is also triggered by sustained heart rate above 180 − age, by an estimate at or above 38.0 °C, or by 60 minutes without a break. A crew lead can also send a break by hand at any time. |
+| **The tool is unavailable altogether** | Siesta is meant to add to existing heat safety practice (water, shade, rest, the employer's heat plan), not replace it. If someone has symptoms, call 911 no matter what the band shows. |
+
 ### 5. For the crew lead
 
 The dashboard shows every wearer as a card: readiness, how hot the day "feels" for them, today's heart rate, and a **Send break** button. Click a card for the details: what's driving their readiness, today's heat, their strain map.
@@ -101,9 +149,18 @@ The dashboard shows every wearer as a card: readiness, how hot the day "feels" f
 
 ![A live Break now on the dashboard](https://siesta-sensorbio.vercel.app/devpost/screens/alert.jpg)
 
+### Accessibility and ease of use
+
+- **No reading, no language, no phone.** The main interface is the color of the band's light plus a buzz, so it works for workers who won't stop to read a screen and for those who may not read English.
+- **Two senses.** Every important state change (Break now, Send break, Cleared) comes with both a light and a haptic pattern, so a worker who misses one still gets the other.
+- **English and Spanish** throughout the iPhone app.
+- **Short, plain words.** A build script fails if any on-screen label runs over six words. Each screen shows one main number, and labels replace paragraphs.
+- **It explains itself.** Every readiness score lists the drivers behind it (for example, "Sleep 3 h 31 min, 40% below your normal"), instead of just raising an alarm.
+- **Shown in more than one place.** The Home Screen widget, the Lock Screen Live Activity, the wrist light and the crew dashboard all show the same state.
+
 ---
 
-![SDK and Biometric Data](https://siesta-sensorbio.vercel.app/devpost/04-sdk-and-biometric-data.gif)
+![SDK and Biometric Data](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/05-sdk-and-biometric-data.gif)
 
 Siesta uses both halves of the Sensor Bio platform: the **mobile SDK** for live data and control of the band, and the **REST API** for everyone's overnight data.
 
@@ -134,7 +191,7 @@ Siesta uses both halves of the Sensor Bio platform: the **mobile SDK** for live 
 
 ### What everyone's data showed
 
-We scored every night for all 15 pre-event wearers (about 70 person-nights with complete data):
+We scored every night for all 15 band wearers (about 70 person-nights with complete data):
 
 | Finding | Result |
 |---|---|
@@ -150,9 +207,17 @@ This is a small sample over two weeks, so it shows a pattern, not clinical proof
 
 ![Why: the drivers behind a readiness score](https://siesta-sensorbio.vercel.app/devpost/screens/app-data.jpg)
 
+### Trust & Responsible Design: privacy, data and safeguards
+
+- **Collects less than it could.** From each profile Siesta uses **age only** (for the 180 − age heart-rate limit), never emails, birthdays, height or weight. Location goes only into the emergency text to the wearer's **own** contact, after an unanswered alert. Raw exports in `data/` are gitignored.
+- **Consent and safe demo data.** Wearers agreed to appear by first name; `DISPLAY_NAMES=off` shows "Wearer N" instead. `LIVE_SOURCE=replay` replays our own recorded ride, and without Twilio credentials emergency texts are simulated and labeled **"Not a real text."**
+- **Secure by default.** The Sensor Bio API key stays on the server; the app signs in with a **single-use token**, and the public deployment can require an access key.
+- **Honest about uncertainty.** Core temperature is always labeled **"core temp, est."** with a **95% uncertainty cone**, readiness scores show their reasons, and Siesta uses the more conservative **38.0 °C** limit for everyone.
+- **Avoids new risks.** Siesta adds to normal heat safety practice; it is not a guarantee or a replacement for emergency services. A false alarm costs a short rest, and it only cuts total rest when the data supports it.
+
 ---
 
-![How We Built It](https://siesta-sensorbio.vercel.app/devpost/05-how-we-built-it.gif)
+![How We Built It](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/06-how-we-built-it.gif)
 
 ```
 Sensor Bio band ──BLE (SDK 4.3.1)──▶ iPhone app ──WebSocket──▶ Siesta server (FastAPI) ◀──WebSocket── crew dashboard (React)
@@ -188,27 +253,13 @@ $$
 \mathrm{HI}_{\mathrm{feels}} = \mathrm{HI} + 0.3\,^{\circ}\mathrm{F} \times \max(0,\; 75 - R)
 $$
 
-**2. Core temperature from heart rate (the US Army ECTemp model).** You can't measure core temperature without swallowing a thermometer pill. The US Army Research Institute of Environmental Medicine (Buller et al., 2013) showed it can be *estimated* from heart rate alone with a Kalman filter. Core temperature is the hidden state, drifting slowly from minute to minute; heart rate is the measurement, linked to core temperature by a fitted curve:
+**2. Core temperature from heart rate (the US Army ECTemp model).** You can't measure core temperature without swallowing a thermometer pill, but the US Army Research Institute of Environmental Medicine (Buller et al., 2013) showed it can be *estimated* from heart rate alone with a Kalman filter. Core temperature is the hidden state, drifting slowly each minute; heart rate is the measurement, linked to it by a fitted curve:
 
 $$
-T_t = T_{t-1} + w_t, \qquad w_t \sim \mathcal{N}(0,\ \gamma^2), \qquad \gamma = 0.022
+H = -4.5714\,T^2 + 384.4286\,T - 7887.1
 $$
 
-$$
-H_t = -4.5714\,T_t^2 + 384.4286\,T_t - 7887.1 + v_t, \qquad v_t \sim \mathcal{N}(0,\ \sigma^2), \qquad \sigma = 18.88
-$$
-
-Each minute, starting from 37.1 °C, the filter predicts and then corrects itself with the new heart rate. P is how uncertain the estimate is, c is the slope of the curve and k is how much to trust the new reading:
-
-$$
-P^- = P_{t-1} + \gamma^2, \qquad c = -9.1428\,\hat T_{t-1} + 384.4286
-$$
-
-$$
-k = \frac{c\,P^-}{c^2 P^- + \sigma^2}, \qquad \hat T_t = \hat T_{t-1} + k\,\big(H_t - (-4.5714\,\hat T_{t-1}^2 + 384.4286\,\hat T_{t-1} - 7887.1)\big), \qquad P_t = (1 - k\,c)\,P^-
-$$
-
-The published accuracy is about **0.3 °C RMSE**, so Siesta always labels it **"core temp, est."** The server also projects it 10 minutes ahead along the 3-minute heart-rate trend, with a 95% band of the estimate ± 1.96 × √P: the forecast cone in the app.
+Starting at 37.1 °C, the filter predicts and then corrects itself with each minute's heart rate. The published accuracy is about **0.3 °C RMSE**, so Siesta always labels it **"core temp, est."** The server also projects it 10 minutes ahead with a 95% uncertainty band: the forecast cone in the app.
 
 **3. Physiological Strain Index** (Moran et al., 1998), on a 0–10 scale, where T₀ is the starting core temperature and H₀ = 68 bpm is resting heart rate:
 
@@ -245,7 +296,9 @@ and shows the time constant τ on the Me screen ("Your recovery: 2.7 min").
 
 ---
 
-![Invention and Innovation](https://siesta-sensorbio.vercel.app/devpost/06-invention-and-innovation.gif)
+![Originality](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/07-originality.gif)
+
+## Originality: what makes Siesta distinctive
 
 ### Most heat rules only look at the thermometer. Siesta looks at you.
 
@@ -257,6 +310,34 @@ Wearables for industrial heat stress do exist. What's new about Siesta is **what
 2. **It predicts instead of reacting.** It forecasts estimated core temperature and warns about 5 minutes **before** the limit.
 3. **Two kinds of breaks, from our own experiment** (below): short resets for heart rate, longer cool-downs for core temperature.
 4. **The band is the display.** The answer is a light on your wrist that needs no phone, no reading and no language. And it's a consumer band, not specialist industrial equipment.
+
+| | Fixed work/rest table | Siesta |
+|---|---|---|
+| **What it looks at** | The heat index | The heat index **plus** your sleep, resting heart rate, HRV, breathing rate and live heart rate |
+| **Who it's for** | Everyone the same | Each person, compared with their own normal nights |
+| **When it warns** | On a schedule | About 5 minutes **before** your estimated limit |
+| **How long you rest** | Fixed | Until your body has actually recovered (two kinds of breaks) |
+| **Where the answer appears** | A chart posted on site | A light and a buzz on your wrist: no phone, no reading, no language |
+| **Equipment** | None | A consumer wristband, not specialist industrial gear |
+
+---
+
+![Demo and Iteration](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/08-demo-and-iteration.gif)
+
+## Demo & Iteration: how testing shaped the build
+
+Almost every major design choice in Siesta came from a test that surprised us.
+
+| # | What we tested | What we saw | What we changed |
+|---|---|---|---|
+| 1 | **The gym heat experiment:** the same rider, three 30-minute rides | Heart rate recovered within about 2 minutes of a break, but **estimated core temperature didn't drop**. It only stopped rising. | Added a second, longer **cool-down** break that only ends once core temperature has stopped rising, alongside the short reset |
+| 2 | **Our first alert rule:** "rest at 37.7 °C" | It fired again 2–3 minutes after every return to work | Replaced it with a **trend-based prediction** (on track to reach 38.0 °C within 5 minutes), which fires once, earlier |
+| 3 | **Our first control ride** | One reading was ~85 bpm, which was actually the pedaling rhythm (~82 rpm), not the heartbeat | Rebuilt heart rate from the raw 50 Hz sensor data with motion filtering, then redid the ride in workout mode |
+| 4 | **Bluetooth in real use** | Data stopped coming in during dropouts | Added `recordingHRSeries` back-filling so no minute is lost from the estimate |
+| 5 | **Emergency texting** | Twilio trial accounts can't text unregistered numbers | Added an iMessage fallback |
+| 6 | **Showing the dashboard to others** | It looked like a generic data dashboard | Rebuilt it around one main number per screen, short labels and custom heat-colored charts |
+
+**What changed after our first test:** the gym experiment turned "a break is a break" into **two kinds of breaks**, and it gave us our most important regression test. The moment the alert fired (minute 22) is now locked in by tests in both Python and Swift, so later changes can't silently move it.
 
 ### Our primary research: a heat wave in a college gym
 
@@ -282,9 +363,22 @@ It was November, so there was no Texas summer to test in. We made our own heat s
 
 We also compared rest time on the breaks ride's 31 working minutes: the fixed **Danger** table calls for **15 minutes** of rest; Siesta's rules gave **10 minutes**, as one cool-down at the moment it was needed. **Personal doesn't just mean safer; it can also mean fewer unnecessary stops**, which matters when you're asking employers to adopt it.
 
+### Testing: a normal case, a confusing case and a failure case
+
+| Case | What we tested | Result |
+|---|---|---|
+| **Normal case** | T-shirt ride, 30 minutes, light heat stress | The estimate peaked at 37.87 °C, below the limit, with 0 minutes over the heart-rate limit. No heat-based break was triggered, so Siesta didn't interrupt work it didn't need to. |
+| **Confusing case** | Pedaling read as a heartbeat, and a simple 37.7 °C trigger that kept re-firing | Both fixed; see rows 2 and 3 of the Demo & Iteration table above. |
+| **Failure case (the danger we're preventing)** | Two-hoodie ride with no breaks: the estimate crossed **38.0 °C at minute 27** | Siesta's alert fired at **minute 22**, about 5 minutes early. With breaks taken, the same rider in the same clothing **peaked at 37.99 °C** and spent **0 minutes** over the heart-rate limit. |
+
+**Automated tests:** `pytest` covers the models and server, `xcodebuild test` runs the Swift XCTests, and `scripts/check_copy.sh` checks on-screen wording. The **minute-22 alert is a regression test in both Python and Swift**, so the phone and server must agree on when a break is due.
+
+
 ---
 
-![Health Outcomes](https://siesta-sensorbio.vercel.app/devpost/07-health-outcomes.gif)
+![Value to Users](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/09-value-to-users.gif)
+
+## Value to Users
 
 **Heat stroke is preventable, and survivable when caught early.** The problem is that nobody notices until someone collapses. Siesta moves the warning earlier in three places:
 
@@ -299,32 +393,62 @@ We also compared rest time on the breaks ride's 31 working minutes: the fixed **
 
 Because it runs on a consumer band and a phone, with the light doing the talking, it can reach the workers who need it most: people who won't stop to read a screen, and who may not read English.
 
----
+### What each user gets
 
-![Challenges](https://siesta-sensorbio.vercel.app/devpost/08-challenges.gif)
-
-- **No heat in December.** We had to make our own. Two hoodies on a stationary bike raised skin temperature 3.6 °C and pushed the core estimate over the limit, enough to test the full alert loop.
-- **Pedaling looked like a heartbeat.** Our first control ride wasn't in workout mode, so it only captured short bursts, and one read **~85 bpm, which was the pedaling cadence (~82 rpm), not the heart**. Motion leaks into the optical sensor. We rebuilt heart rate from the **raw 50 Hz PPG and accelerometer data**: band-pass filter (0.8–3.4 Hz), 10-second spectra every 2 seconds, suppress every frequency where the accelerometer is strong (plus the cadence's half and double), then a **Viterbi algorithm** tracks the most likely heart-rate path with a limit on how fast heart rate can change. Then we redid the control ride in workout mode.
-- **Continuous data only in workout mode.** Outside it, the band samples 42 seconds about every 5 minutes. We used `recordActivity` for per-second data in sessions, and `recordingHRSeries` to back-fill after Bluetooth dropouts.
-- **Broken CSV exports.** The computed sleep files contained unquoted lists that broke standard CSV parsers, so we wrote our own.
-- **Short breaks that kept re-firing.** A simple "37.7 °C means rest" trigger re-fired 2–3 minutes after every return and moved our tested minute-22 alert. We replaced it with the slope-based prediction plus the cool-down break.
-- **Demo-day networking.** The phone, laptop and cloud server had to find each other on venue Wi-Fi, a hotspot or the internet with no setup, so the app tries every address in parallel. Twilio trial accounts can't text unregistered numbers, so we added an iMessage fallback.
-- **Making it look like a product, not a hackathon.** Our first dashboard looked like a generic data dashboard. We rebuilt it to an Apple Health / Oura quality bar: one hero number per screen, labels instead of paragraphs, custom charts in a heat palette, and no demo controls in the product.
+| User | Their problem today | What Siesta gives them | Evidence |
+|---|---|---|---|
+| **New construction worker** (first week in the heat) | Can't feel their limit, and the break table treats them like a veteran | A wrist light that says when to rest, with no phone or reading needed, in English or Spanish | Alert fired about 5 min before the limit; taking the breaks kept the rider under 38.0 °C |
+| **Crew lead** | Can't see who's struggling until someone collapses | Every worker's readiness and live strain on one screen, plus a **Send break** button | Readiness for about 15 real wearers; 8 of 15 had a "Not today" morning |
+| **Athletic trainer** (August preseason) | One person watching a whole team | The same crew view for athletes | Exertional heat stroke is one of the top three causes of death in high school sports |
+| **Employer** | Breaks cost time, and cities can no longer require them | Rest when it's needed, not on a fixed schedule | 10 min of rest vs. the table's 15 on our test ride, while staying under the limit |
 
 ---
 
-![Accomplishments](https://siesta-sensorbio.vercel.app/devpost/09-accomplishments.gif)
+![Challenges](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/10-challenges.gif)
+
+- **No heat in December.** We made our own heat stress: two hoodies on a stationary bike raised skin temperature 3.6 °C and pushed the core estimate past the limit.
+- **Pedaling looked like a heartbeat.** We rebuilt heart rate from the raw 50 Hz PPG and accelerometer data: band-pass filter (0.8–3.4 Hz), suppress motion frequencies, then a **Viterbi algorithm** tracks the most likely heart-rate path.
+- **Continuous data only in workout mode.** Outside it, the band samples 42 seconds about every 5 minutes, so sessions use `recordActivity` plus `recordingHRSeries` back-fill.
+- **Broken CSV exports.** The sleep files contained unquoted lists that broke standard parsers, so we wrote our own.
+- **Demo-day networking.** The phone, laptop and cloud server find each other on any network by trying every address in parallel.
+
+---
+
+![Accomplishments](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/11-accomplishments.gif)
 
 - **A complete product in three days:** a native iPhone app with a widget and Live Activity, a live crew dashboard and a deployed server, all working with a real band.
-- **About 9,400 lines of code** (≈ 5,000 Swift, ≈ 2,300 Python, ≈ 2,100 TypeScript) over **68 commits**, with **55 tests** (44 pytest, 11 XCTest).
 - **The band's light as the interface**, controlled live by the server and by a crew lead from a laptop.
 - **Real science, ported twice.** ECTemp, PSI and the break rules run in Python on the server and in Swift on the phone, with tests holding both to the same numbers, including the minute-22 alert.
 - **Our own experiment.** We designed it, ran it, rebuilt the raw signal and changed the product because of what it showed.
-- **Everyone's data.** Readiness for every pre-event wearer, validated against Sensor Bio's recovery score (r = 0.58), and a crew view of about 20 live wearers.
+- **Everyone's data.** Readiness for every wearer, validated against Sensor Bio's recovery score (r = 0.58), and a crew view of about 20 live wearers. We were able to utilize data from the ~15 people with enough wearing time to be reliable.
+
+### What we learned
+
+- **Heart rate and core temperature recover at different speeds.** Heart rate dropped to the "cleared" line in about 2 minutes, but estimated core temperature only stopped rising. This is why Siesta has two kinds of breaks.
+- **A prediction is more useful than a threshold.** A fixed "37.7 °C means rest" rule kept re-firing. Watching the slope gave one earlier, steadier warning.
+- **Wearable data needs checking before you trust it.** Motion can pass for a heartbeat, so we learned to verify the raw signal before building on it.
+- **The safest interface may have no screen at all.** For people doing physical work, a light and a buzz beat any notification.
 
 ---
 
-![What's Next](https://siesta-sensorbio.vercel.app/devpost/10-whats-next.gif)
+## Limitations: what Siesta cannot do yet
+
+We'd rather be clear about these than promise guaranteed safety:
+
+1. **Core temperature is estimated, not measured.** The ECTemp model's published accuracy is about **±0.3 °C RMSE**. We haven't yet compared Siesta's estimates with ingestible core-temperature pills.
+2. **Tested on one rider in a gym.** Our heat test used simulated heat (two hoodies on a stationary bike), not a real job site, a real Texas summer or a group of workers.
+3. **A small, short dataset.** Readiness findings come from about 15 wearers and about 70 nights over two weeks. They show a pattern, not clinical proof.
+4. **The optical heart-rate sensor can be fooled by motion.** Repetitive movement can look like a heartbeat (we saw this with pedaling). Continuous per-second data is only available in the band's workout mode.
+5. **Heat index, not WBGT.** Siesta doesn't yet account for direct sun, wind or radiant heat, which WBGT measures.
+6. **Alerts may not get through on silent or Do Not Disturb** until we add iOS Critical Alerts. The wrist light and buzz still work.
+7. **Acclimatization isn't built into the limits yet.** Siesta uses one conservative 38.0 °C limit for everyone, instead of a stricter ramp-up during a worker's first two weeks.
+8. **iPhone and Sensor Bio band only** for now. There's no Android app yet.
+9. **Emergency texting depends on the phone having signal** (or the iMessage fallback being available).
+10. **Not a medical device and not a replacement for emergency services.** Siesta is a prototype that supports a heat safety plan. It isn't a diagnosis or a guarantee.
+
+---
+
+![What's Next](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/12-whats-next.gif)
 
 - **Validate on real crews.** Compare the core estimate against ingestible core-temperature pills, and test alert timing with workers instead of one rider in a gym.
 - **Build acclimatization into the limits.** Be more conservative in the first two weeks, following OSHA's "Rule of 20%" (20% of a normal shift in the heat on day one, then build up), and learn each person's acclimatization curve.
@@ -335,6 +459,67 @@ Because it runs on a consumer band and a phone, with the light doing the talking
 - **Employer reporting:** break compliance and heat exposure logs, and an Android app.
 
 Cities can't require the break anymore. **Siesta lets the body ask for it.**
+
+---
+
+## How to try it (setup instructions)
+
+**Quickest (no install):** open the crew dashboard at https://siesta-sensorbio.vercel.app.
+
+**Run it locally without a band.** Replay mode plays back our recorded two-hoodie ride through the live pipeline, so you can watch the minute-22 alert happen:
+
+```bash
+git clone https://github.com/vlww/Siesta.git
+cd Siesta
+
+# Server
+python3.14 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env          # set LIVE_SOURCE=replay, HEAT_SOURCE=july, DISPLAY_NAMES=off
+.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
+
+# Dashboard (new terminal)
+cd dashboard-v2
+npm install
+npm run dev
+
+# Replay the heat-stress ride through the live pipeline (new terminal, repo root)
+.venv/bin/python -m backend.replay_client --ride S2
+```
+
+- Without a Sensor Bio API key, the server reads exported files from `data/`.
+- Without Twilio credentials, emergency texts are simulated and labeled **"Not a real text."**
+
+**iPhone app:** open `app/ios/Siesta.xcodeproj` in Xcode 26 and run the **Siesta** scheme. Pairing a band requires a real iPhone and a Sensor Bio band.
+
+**Run the tests:**
+
+```bash
+.venv/bin/python -m pytest -q
+scripts/check_copy.sh
+# Swift: xcodebuild test (see README for the simulator destination)
+```
+
+---
+
+## What we built
+
+- All Siesta code: the readiness model, the core-temperature estimate, the strain index, the break rules, heart-rate extraction from raw PPG, and the CSV parser (`models/`); the FastAPI server, live WebSocket, Sensor Bio client, heat-index and emergency texting (`backend/`); the React crew dashboard (`dashboard-v2/`); the SwiftUI iPhone app, widget, Live Activity and XCTests (`app/ios/`); and the design-token generator and copy check (`scripts/`).
+- The Swift port of the models and the tests that keep it matched to Python.
+- The gym heat-stress experiment, its analysis and the readiness analysis across all wearers.
+
+**Pre-existing / third-party components we used:**
+- **Sensor Bio** Kairos band, SensorBioSDK 4.3.1 and REST API.
+- **Published science:** the ECTemp core-temperature model (Buller et al., 2013), the Physiological Strain Index (Moran et al., 1998), and NIOSH / ACGIH heat limits.
+- **Data services:** the National Weather Service hourly forecast and Twilio SMS.
+- **Open-source libraries:** FastAPI, uvicorn, httpx, numpy, pandas, pytest, React 19, TypeScript, Vite, d3, SwiftUI / Metal / WidgetKit / ActivityKit (Apple).
+- **Hosting:** Render (server, Docker) and Vercel (dashboard).
+
+## Credits
+
+- **Data:** about 15 Sensor Bio program wearers, who consented to share their data and appear by first name. National Weather Service forecasts. Our own recorded gym rides.
+- **Libraries and tools:** listed above under *What we built vs. what we reused*.
+- **Research sources:** see References below.
 
 ---
 
@@ -355,106 +540,3 @@ Cities can't require the break anymore. **Siesta lets the body ask for it.**
 - ACGIH Heat Stress and Strain TLV; NIOSH criteria for occupational heat exposure
 
 ---
-
-## Project layout
-
-| Folder | What's in it |
-|---|---|
-| `models/` | The science: readiness, ECTemp core-temperature estimate, PSI, break rules, raw-PPG heart rate (Viterbi), Sensor Bio CSV parser, with regression tests |
-| `backend/` | FastAPI server: REST endpoints, `WS /ws/live`, Sensor Bio API client, NWS heat index, emergency texting |
-| `dashboard-v2/` | Crew dashboard (React 19 + TypeScript + Vite), plus `/presenter` and `/presenter/compare` |
-| `app/ios/` | iPhone app (SwiftUI): app, Home Screen widget, Live Activity, XCTests |
-| `scripts/` | Design-token generator, copy check, deploy and screenshot helpers |
-| `brand/` | Logo, app icon and fonts |
-| `devpost/` | This write-up, the animated banners (`banners/`) and the gallery images (`gallery/`) |
-| `data/` | Wearer exports and derived data. **Gitignored**, never committed |
-
-## How to run
-
-### What you need
-- macOS with **Python 3.14**, **Node 20+** and **Xcode 26** (the Sensor Bio SDK 4.3.1 binary needs Swift 6.3 or newer)
-- A Sensor Bio organization **API key** and **SDK key**, and a Sensor Bio band for live sessions
-- Optional: a Twilio account for real emergency texts
-
-Without a Sensor Bio key, the server reads exported files from `data/` instead of the live API. Without a band, it can replay the recorded two-hoodie ride as if it were live.
-
-### 1. Server
-
-```bash
-python3.14 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env
-```
-
-Fill in `.env` (it's gitignored; never commit it):
-
-| Variable | Used for |
-|---|---|
-| `SENSORBIO_API_KEY` | Organization key for the REST API (crew readiness, today's heart rate, battery) |
-| `SENSORBIO_SDK_KEY` | Mints single-use SDK tokens for the phone, so no key ships in the app |
-| `MY_USER_ID` | The Sensor Bio user ID of the person wearing the band in live sessions |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `EMERGENCY_CONTACT_NUMBER` | Optional: real emergency texts. Without them, texts are simulated and labelled "Not a real text" |
-| `NWS_USER_AGENT` | Contact string the National Weather Service requires on every request |
-
-Then start it:
-
-```bash
-.venv/bin/uvicorn backend.main:app --host 0.0.0.0 --port 8000
-```
-
-Useful settings (put them in `.env` or in front of the command):
-
-| Setting | Effect |
-|---|---|
-| `LIVE_SOURCE=replay` | Plays the recorded two-hoodie ride as if live (no band needed). Default `band` |
-| `HEAT_SOURCE=july` | Uses a typical Austin July day instead of today's NWS forecast, for demos in winter |
-| `DISPLAY_NAMES=off` | Shows other wearers as "Wearer N" instead of first names |
-| `IMESSAGE_FALLBACK=off` | Turns off the Messages fallback for emergency texts on a Mac |
-| `SIESTA_ACCESS_KEY` | Requires a key for the public deployment. Off when unset |
-
-### 2. Crew dashboard
-
-```bash
-cd dashboard-v2
-npm install
-npm run build
-cd ..
-```
-
-The server then serves the dashboard at **http://localhost:8000** (presenter view at `/presenter`, experiment slide at `/presenter/compare`). For live reloading while you work on it, run `npm run dev` in `dashboard-v2/`: it proxies `/api` and `/ws` to the server on port 8000.
-
-### 3. iPhone app
-
-Open `app/ios/Siesta.xcodeproj` in Xcode 26, pick the **Siesta** scheme and run it on an iPhone (pairing a band needs a real phone; the simulator works for everything else). Or from the command line:
-
-```bash
-cd app/ios
-xcodebuild -project Siesta.xcodeproj -scheme Siesta -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-```
-
-The app finds the server by itself: on every reconnect it tries its saved addresses in parallel and uses the first that answers. To point it at your laptop, launch it with `-server http://<your-mac-ip>:8000` (saved for next time), and optionally `-servers a,b,c` for backup addresses. Then open **Me → Pair band** to connect the Sensor Bio band.
-
-### 4. Try it without a band
-
-With the server running, this plays the two-hoodie ride through the live pipeline like a phone would. Watch the dashboard: the alert fires at **minute 22**.
-
-```bash
-.venv/bin/python -m backend.replay_client --ride S2
-```
-
-### 5. Tests
-
-```bash
-.venv/bin/python -m pytest -q        # models + server, including the minute-22 alert and the Danger work plan
-scripts/check_copy.sh                # fails if on-screen text says "test"/"simulated" or runs over six words
-cd app/ios && xcodebuild test -project Siesta.xcodeproj -scheme Siesta -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
-```
-
-### 6. Deploy (optional)
-
-- **Server:** `render.yaml` is a Render Blueprint (Docker, free plan). Create a Blueprint from this repo, fill in the secret values when asked, and add your data bundle as the Secret File `siesta_data.json` (made with `scripts/make_deploy_bundle.py`).
-- **Dashboard:** `dashboard-v2/vercel.json` builds a static site with `vite build --mode vercel`, pointed at the Render server.
-
-## Privacy
-
-Wearer data never goes in the repo (`data/` is gitignored). Other wearers are shown by first name only, or as "Wearer N". Emails, birthdays, height and weight from the API are never shown or stored.
