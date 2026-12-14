@@ -1,5 +1,3 @@
----
-
 ![Siesta: heat-stroke prevention tailored to your body's acclimatization](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/00-siesta.gif)
 
 A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, helping prevent heat stroke.
@@ -538,5 +536,3 @@ scripts/check_copy.sh
 - Buller MJ et al., "Estimation of human core temperature from sequential heart rate observations," *Physiological Measurement* 34:781, 2013
 - Moran DS, Shitzer A, Pandolf KB, "A physiological strain index to evaluate heat stress," *Am J Physiol*, 1998
 - ACGIH Heat Stress and Strain TLV; NIOSH criteria for occupational heat exposure
-
----
