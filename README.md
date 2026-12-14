@@ -1,6 +1,6 @@
 ![Siesta: heat-stroke prevention tailored to your body's acclimatization](https://raw.githubusercontent.com/vlww/Siesta/main/dashboard-v2/public/devpost/v2/00-siesta.gif)
 
-A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take today, helping prevent heat stroke.
+A weather app tells you how hot it is. Siesta tells you how much heat *your* body can take, preventing heat stroke.
 
 > **Crew dashboard:** https://siesta-sensorbio.vercel.app
 
