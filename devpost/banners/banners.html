@@ -184,8 +184,85 @@ const BANNERS = {
     flame(cx, cy + 40, 84, t, C.ember, 2);
   }},
 
+
+  // ------------------------------------------------------------ 02 execution: the live loop
+  "02-execution": { h: 400, frames: 100, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(2, "Execution", "The full loop, working with a real band.", t);
+    const nodes = [["Band", 930], ["iPhone", 1090], ["Server", 1250], ["Dashboard", 1410]];
+    const y = 170;
+    line([[930, y], [1410, y]], C.rule, 4);
+    // return path: alert travels back to the band
+    line([[1410, y + 90], [930, y + 90]], C.rule, 3, [8, 10]);
+    nodes.forEach(([n, x]) => { dot(x, y, 22, C.surface); ring(x, y, 22, C.muted, 3); label(n, x, y - 40, C.bone, 24, "center"); });
+    // heart-rate pulse moving forward (first 60%), alert moving back (60–90%)
+    if (t < .6) {
+      const p = ease(t / .6), x = 930 + p * 480;
+      dot(x, y, 11, C.orange);
+      label("heart rate", x, y + 52, C.orange, 20, "center");
+    } else if (t < .9) {
+      const p = ease((t - .6) / .3), x = 1410 - p * 480;
+      dot(x, y + 90, 11, C.ember);
+      label("Break now", x, y + 132, C.ember, 22, "center");
+    }
+    // band LED: green until the alert arrives, then pulsing red
+    const red = t >= .88;
+    const on = red ? Math.sin(TAU * t * 12) > -.3 : true;
+    dot(930, y, 14, red ? (on ? C.ember : C.rule) : "#5fd17a");
+    if (red) { const q = ((t - .88) * 12) % 1; ctx.globalAlpha = 1 - q; ring(930, y, 22 + q * 40, C.ember, 3); ctx.globalAlpha = 1; }
+    label("about 5 min before the limit", 1560, 380, C.muted, 22, "right");
+  }},
+
+  // ------------------------------------------------------------ 08 demo & iteration: test, learn, change
+  "08-demo-and-iteration": { h: 400, frames: 120, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(8, "Demo &\nIteration", "Every test changed the build.", t, 112);
+    const cx = 1240, cy = 200, r = 120;
+    ring(cx, cy, r, C.rule, 4);
+    const steps = [["Test", -Math.PI / 2, C.amber], ["Learn", -Math.PI / 2 + TAU / 3, C.orange], ["Change", -Math.PI / 2 + 2 * TAU / 3, C.ember]];
+    const a = -Math.PI / 2 + TAU * t;
+    // lit arc trailing the moving dot
+    ctx.strokeStyle = C.ember; ctx.lineWidth = 6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(cx, cy, r, a - .9, a); ctx.stroke();
+    steps.forEach(([n, ang, col]) => {
+      const x = cx + r * Math.cos(ang), y = cy + r * Math.sin(ang);
+      let d = ((a - ang) % TAU + TAU) % TAU; const hot = d < .9;
+      dot(x, y, hot ? 20 : 16, hot ? col : C.surface); ring(x, y, hot ? 20 : 16, hot ? col : C.muted, 3);
+      const lx = x + (Math.cos(ang) >= 0 ? 34 : -34), ly = y + (Math.sin(ang) < -.5 ? -24 : 8);
+      label(n, Math.abs(Math.cos(ang)) < .2 ? x : lx, Math.abs(Math.cos(ang)) < .2 ? y - 34 : ly, hot ? C.bone : C.muted, 26, Math.abs(Math.cos(ang)) < .2 ? "center" : (Math.cos(ang) > 0 ? "left" : "right"));
+    });
+    dot(cx + r * Math.cos(a), cy + r * Math.sin(a), 10, C.bone);
+    const k = Math.floor(t * 4) % 4;
+    const fixes = ["37.7 °C rule → trend prediction", "cadence → raw PPG rebuild", "short breaks → cool-down", "no SMS → iMessage fallback"];
+    text(String(k + 1), cx, cy + 18, C.ember, 64, 800, "Baloo 2", "center");
+    label(fixes[k], 1560, 380, C.muted, 22, "right");
+  }},
+
+  // ------------------------------------------------------------ 09 value to users: fixed table vs Siesta
+  "09-value-to-users": { h: 400, frames: 110, draw(t) {
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
+    header(9, "Value to Users", "Built for a worker's first week in the heat.", t, 108);
+    const x0 = 930, x1 = 1540, X = m => x0 + m / 31 * (x1 - x0);
+    const rows = [["Fixed table", 140, [[8, 15.5], [23.5, 31]], C.muted, "15 min rest"], ["Siesta", 260, [[21, 31]], C.shade, "10 min, when needed"]];
+    const play = 31 * ease(t / .7);
+    ctx.globalAlpha = fadeOut(t);
+    rows.forEach(([name, y, rests, col, note]) => {
+      label(name, x0, y - 30, C.bone, 24);
+      label(note, x1, y - 30, col, 22, "right");
+      rrect(x0, y - 12, x1 - x0, 24, 6, C.surface, null);
+      // work in heat colour up to the playhead, rest blocks on top
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y - 12, X(play) - x0, 24); ctx.clip();
+      rrect(x0, y - 12, x1 - x0, 24, 6, C.orange, null);
+      rests.forEach(([a, b]) => { ctx.fillStyle = col; ctx.fillRect(X(a), y - 12, X(Math.min(b, 31)) - X(a), 24); });
+      ctx.restore();
+    });
+    line([[X(play), 122], [X(play), 158]], C.bone, 3); line([[X(play), 242], [X(play), 278]], C.bone, 3);
+    label(Math.round(play) + " min", X(play), 320, C.bone, 20, "center");
+    ctx.globalAlpha = 1;
+  }},
+
   // ------------------------------------------------------------ 02 crane in the heat
-  "02-inspiration": { h: 400, frames: 72, draw(t) {
+  "03-inspiration": { h: 400, frames: 72, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
     const x0 = 880;
     bands(x0, W, 0, 400, [C.deep, C.crimson, C.ember, C.orange, C.amber], t, 6);
@@ -218,11 +295,11 @@ const BANNERS = {
       line(pts, C.cream, 3);
       ctx.globalAlpha = 1;
     }
-    header(2, "Inspiration", "Texas leads the US in construction heat deaths.", t);
+    header(3, "Inspiration", "Texas leads the US in construction heat deaths.", t);
   }},
 
   // ------------------------------------------------------------ 02b stats counting up
-  "02b-by-the-numbers": { h: 560, frames: 120, draw(t) {
+  "03b-by-the-numbers": { h: 560, frames: 120, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 560);
     flame(96, 92, 44, t, C.ember, 11);
     text("By the numbers", 128, 90, C.ember, 34, 600, "Instrument Sans");
@@ -251,9 +328,9 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 03 wrist traffic light
-  "03-what-it-does": { h: 400, frames: 100, draw(t) {
+  "04-what-it-does": { h: 400, frames: 100, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
-    header(3, "What It Does", "A traffic light on your wrist.", t);
+    header(4, "What It Does", "A traffic light on your wrist.", t);
     const states = [
       ["Working", "#5fd17a"], ["Strain rising", "#f2d04a"], ["Break now", C.ember],
       ["On break", "#4a8df2"], ["Cleared", "#b06af2"]];
@@ -280,9 +357,9 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 04 waveform
-  "04-sdk-and-biometric-data": { h: 400, frames: 90, draw(t) {
+  "05-sdk-and-biometric-data": { h: 400, frames: 90, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
-    header(4, "SDK &\nBiometric Data", "Per-second heart rate, live from the band.", t, 104);
+    header(5, "SDK &\nBiometric Data", "Per-second heart rate, live from the band.", t, 104);
     const x0 = 1060, x1 = 1510, beatW = 112;           // 4 beats across
     const ppg = ph => {
       ph = ((ph % 1) + 1) % 1;
@@ -308,9 +385,9 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 05 pipeline
-  "05-how-we-built-it": { h: 400, frames: 90, draw(t) {
+  "06-how-we-built-it": { h: 400, frames: 90, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
-    header(5, "How We Built It", "Band · iPhone · server · crew dashboard.", t);
+    header(6, "How We Built It", "Band · iPhone · server · crew dashboard.", t);
     const xs = [1050, 1215, 1380, 1540], y = 190;
     line([[xs[0], y], [xs[3], y]], C.rule, 4);
     // upstream heart-rate pulses
@@ -337,9 +414,9 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 06 core temp forecast
-  "06-invention-and-innovation": { h: 400, frames: 120, draw(t) {
+  "07-originality": { h: 400, frames: 120, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
-    header(6, "Invention &\nInnovation", "Warns before the limit, not after collapse.", t);
+    header(7, "Originality", "Siesta looks at you, not just the thermometer.", t);
     const X = m => 930 + m / 32 * 600, Y = c => 330 - (c - 37) / 1.4 * 250;
     const core = m => 37.1 + .0124 * Math.pow(m, 1.3);
     ctx.globalAlpha = fadeOut(t);
@@ -378,7 +455,7 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 07 recovery
-  "07-health-outcomes": { h: 400, frames: 110, draw(t) {
+  "07-health-outcomes-old": { h: 400, frames: 110, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
     header(7, "Health Outcomes", "Heat stroke is survivable when caught early.", t, 108);
     const data = [[0, 155], [1, 132], [2, 110], [3, 99], [4, 95], [5, 93]];
@@ -405,9 +482,9 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 08 bike + filtering
-  "08-challenges": { h: 400, frames: 110, draw(t) {
+  "10-challenges": { h: 400, frames: 110, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
-    header(8, "Challenges", "No Texas summer in December.", t);
+    header(10, "Challenges", "No Texas summer in December.", t);
     // wheel
     const cx = 1010, cy = 200, R = 95, rot = TAU * t * 4;
     ring(cx, cy, R, C.muted, 8);
@@ -441,9 +518,9 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 09 counters
-  "09-accomplishments": { h: 400, frames: 100, draw(t) {
+  "11-accomplishments": { h: 400, frames: 100, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
-    header(9, "Accomplishments", "Three days, one band, a working product.", t, 100);
+    header(11, "Accomplishments", "Three days, one band, a working product.", t, 100);
     const stats = [[68, "commits"], [9400, "lines of code"], [55, "tests"]];
     const p = ease(t / .45);
     ctx.globalAlpha = fadeOut(t, .9, .99);
@@ -462,7 +539,7 @@ const BANNERS = {
   }},
 
   // ------------------------------------------------------------ 10 road to the horizon
-  "10-whats-next": { h: 400, frames: 80, draw(t) {
+  "12-whats-next": { h: 400, frames: 80, draw(t) {
     ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, 400);
     const x0 = 880, hz = 190, vx = 1240;
     bands(x0, W, 0, hz, [C.ground, C.deep, C.crimson, C.ember], t, 0);
@@ -486,7 +563,7 @@ const BANNERS = {
       if (y < 400) { ctx.fillStyle = C.amber; ctx.beginPath(); ctx.moveTo(vx - w1, y); ctx.lineTo(vx + w1, y); ctx.lineTo(vx + w2, Math.min(y2, 420)); ctx.lineTo(vx - w2, Math.min(y2, 420)); ctx.fill(); }
     }
     ctx.restore();
-    header(10, "What's Next", "From a gym bike to a Texas job site.", t);
+    header(12, "What's Next", "From a gym bike to a Texas job site.", t);
   }},
 };
 
